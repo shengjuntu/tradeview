@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>数据源 · 统一价格库</title>
+<link rel="stylesheet" href="/pricedb/static/assets/ui.css">
+</head>
+<body>
+<header>
+  <div class="brand">统一价格库<small>series + quote 一个模型，多源可插拔</small></div>
+  <nav><a href="/console#commodities">商品观察</a><a href="/pricedb/">概览</a><a href="/pricedb/query">价格查询</a><a href="/pricedb/sources">数据源</a></nav>
+</header>
+<main>
+  <div class="card">
+    <h2>已注册数据源</h2>
+    <div class="grid grid-4" id="srcCards"></div>
+    <div class="hint" id="runNote">同步是进程内串行执行的：同一时间只允许一个源在拉数据。</div>
+  </div>
+
+  <div class="card">
+    <h2>手动同步</h2>
+    <div class="toolbar">
+      <select id="srcSel"></select>
+      <select id="modeSel">
+        <option value="incr">增量（从库内最新往前推）</option>
+        <option value="full">全量（全历史）</option>
+      </select>
+      <label class="muted">起 <input type="date" id="start"></label>
+      <label class="muted">止 <input type="date" id="end"></label>
+      <button class="primary" id="runBtn">开始同步</button>
+    </div>
+    <div class="hint">ak.spot 单次窗口约 45 天/请求；ak.fut 83 个品种约 3 分钟；wb 抓 Excel 后解析全表。</div>
+  </div>
+
+  <div class="card">
+    <h2>同步记录</h2>
+    <div class="scroll-x"><table id="logTbl">
+      <thead><tr><th>#</th><th>源</th><th>模式</th><th>状态</th><th>抓取</th>
+        <th>新增</th><th>更新</th><th>最新日期</th><th>开始</th><th>结束</th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>怎么加一个新数据源</h2>
+    <ol class="hint" style="margin:0;padding-left:20px;line-height:1.9">
+      <li>复制 <code>app/adapters/_template.py</code> 改名为 <code>my_source.py</code>，填 <code>spec</code>（source / label / fields）与 <code>_fetch()</code>。</li>
+      <li>在 <code>app/adapters/__init__.py</code> 的 <code>ADAPTERS</code> 里加一行 <code>MySourceAdapter()</code>。</li>
+      <li>重启服务即可：<code>sources</code> 表自动登记、前端源筛选与序列列表自动出现，不用改 <code>db.py</code> / <code>main.py</code> / 任何页面。</li>
+    </ol>
+    <div class="hint" style="margin-top:8px">
+      硬约束：<code>series_id</code> 用 <code>config.series_id(source, code, field)</code> 生成；
+      月/年频的 <code>date</code> 落在期间起始日；写库只走 <code>db.upsert_series</code> + <code>db.upsert_quotes</code>，
+      最后调 <code>db.refresh_bounds</code>。
+    </div>
+  </div>
+</main>
+<script src="/pricedb/static/assets/api.js"></script>
+<script>
+navActive('/sources');
+const $ = id => document.getElementById(id);
+$('end').value = new Date().toISOString().slice(0, 10);
+
+async function load() {
+  const [srcs, st] = await Promise.all([jget('/sources'), jget('/sync/status')]);
+  $('srcCards').innerHTML = srcs.map(s => `<div class="card src-card" style="margin:0">
+      <div class="t">${s.label}</div>
+      <div class="tag">${s.source}</div>
+      <div class="d">${s.note || ''}</div>
+      <div class="kpi-sub">序列 ${(s.n_series || 0).toLocaleString('zh-CN')} · 观测 ${(s.n_obs || 0).toLocaleString('zh-CN')}</div>
+      <div class="kpi-sub">最新 ${s.last_date || '—'} · 字段 ${(s.fields || []).join(' / ')}</div>
+    </div>`).join('');
+
+  const sel = $('srcSel');
+  if (!sel.options.length) srcs.forEach(s => sel.add(new Option(s.label, s.source)));
+
+  $('logTbl').querySelector('tbody').innerHTML = (st.history || []).map(h => `<tr>
+      <td>${h.id}</td><td><span class="tag">${h.source}</span></td><td class="muted">${h.mode}</td>
+      <td class="status-${h.status}">${h.status}</td>
+      <td>${h.rows_fetched ?? '—'}</td><td>${h.rows_inserted ?? '—'}</td><td>${h.rows_updated ?? '—'}</td>
+      <td class="muted">${h.latest_date ? String(h.latest_date).slice(0, 10) : '—'}</td>
+      <td class="muted">${(h.started_at || '').slice(0, 19)}</td>
+      <td class="muted">${(h.finished_at || '').slice(0, 19)}</td></tr>`).join('') ||
+    `<tr><td colspan="10" class="loading">尚无同步记录</td></tr>`;
+}
+
+$('runBtn').onclick = async () => {
+  const btn = $('runBtn');
+  btn.disabled = true;
+  $('runNote').textContent = '同步中…（请求会一直挂着直到该源跑完）';
+  try {
+    const res = await jpost('/sync', {
+      source: $('srcSel').value, mode: $('modeSel').value,
+      start: $('start').value, end: $('end').value,
+    });
+    $('runNote').textContent = `完成：抓取 ${res.fetched}，新增 ${res.inserted}，更新 ${res.updated}，最新 ${res.latest || '—'}`;
+  } catch (e) {
+    $('runNote').textContent = '失败：' + e.message;
+  } finally {
+    btn.disabled = false;
+    load();
+  }
+};
+
+load().catch(e => $('runNote').textContent = e.message);
+</script>
+</body>
+</html>

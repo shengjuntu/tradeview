@@ -1,0 +1,48 @@
+name: pullback_channel_v1
+description: 首板后回踩、缩量企稳、重新走上升通道的二次机会策略
+
+universe:
+  lookback_days: 30
+  min_days_after_limit: 2
+  max_days_after_limit: 20
+  max_recent_board_count: 1
+  exclude_today_limit_up: true
+
+filters:
+  exclude_long_bear: true
+  exclude_audit_risk: false
+  min_fundamental_score: null
+  min_pullback_pct: 3.0
+  max_pullback_pct: 18.0
+  max_volume_ratio_to_limit_day: 0.75
+  require_close_above_ma20: true
+  require_ma20_slope_up: true
+  min_sector_limit_count: null
+
+score_weights:
+  pullback: 0.25
+  channel: 0.30
+  strength: 0.20
+  sector: 0.15
+  fundamental: 0.10
+
+thresholds:
+  candidate: 65
+  strong: 80
+  weak: 50
+
+execution:
+  entry_mode: next_open
+  exit_mode: hold_days_close
+  hold_days: 5
+  fee_rate: 0.0005
+  slippage_rate: 0.001
+
+optimization:
+  sort_by: total_return_pct
+  top_n: 20
+  grid:
+    thresholds.candidate: [55, 60, 65, 70, 75]
+    filters.max_pullback_pct: [12, 15, 18, 22]
+    filters.max_volume_ratio_to_limit_day: [0.55, 0.75, 1.0]
+    execution.hold_days: [3, 5, 7, 10]

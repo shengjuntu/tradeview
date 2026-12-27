@@ -1,0 +1,77 @@
+project:
+  name: trade-view-server
+  version: 5.37.0
+paths:
+  data_dir: stock_data
+  outputs_dir: outputs
+  market_stats_dir: market_stats
+  observe_dir: observe
+  attachments_dir: attachments
+  runtime_dir: runtime
+  jobs_db: jobs.sqlite
+logging:
+  level: INFO
+providers:
+  default: akshare
+  akshare: {}
+  tushare:
+    token_env: TUSHARE_TOKEN
+  baostock: {}
+sync:
+  workers: 4
+  req_interval: 0.5
+  full_sync_start: '20180101'
+market:
+  return_windows:
+  - 5
+  - 20
+  ma_windows:
+  - 5
+  - 20
+  volume_window: 5
+  high_low_window: 20
+  volatility_threshold: 0.07
+  long_shadow_threshold: 0.4
+  body_threshold: 0.6
+observe:
+  price_base_rule: next_trade_close
+  default_watch_name: 手工观察
+  kline_history_limit: 240
+  narrative_provider: heuristic
+  narrative_llm:
+    openai_compatible:
+      base_url: http://127.0.0.1:8000/v1
+      model: Qwen/Qwen2.5-7B-Instruct
+      api_key_env: OPENAI_API_KEY
+      timeout: 60
+      temperature: 0.2
+      max_tokens: 900
+      fallback_to_heuristic: true
+      save_raw_response: true
+  action_provider: heuristic
+  action_llm:
+    openai_compatible:
+      base_url: http://127.0.0.1:8000/v1
+      model: Qwen/Qwen2.5-7B-Instruct
+      api_key_env: OPENAI_API_KEY
+      timeout: 60
+      temperature: 0.2
+      max_tokens: 900
+      fallback_to_heuristic: true
+      save_raw_response: true
+server:
+  host: 127.0.0.1
+  port: 8718
+  base_url: http://127.0.0.1:8718
+  timeout: 180
+collection:
+  token_env: TUSHARE_TOKEN
+  request_interval: 0.3
+  retries: 2
+  backoff_seconds: 1.0
+  timeout: 30
+  max_range_days: 3660
+  max_partitions: 15000
+  reference_ttl_hours: 24
+  max_incremental_partitions: 100000
+  batch_day_threshold: 20

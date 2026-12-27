@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>贸易观测需求 · TradeView</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ root_path }}/static/console.css?v=5110">
+  <link rel="stylesheet" href="{{ root_path }}/static/trade-needs.css?v=5240">
+  <script src="{{ root_path }}/static/trade-needs.js?v=5240" defer></script>
+</head>
+<body class="trade-needs" data-api="{{ trade_needs_api }}" data-root="{{ root_path }}">
+  <header class="topbar">
+    <div><a href="{{ root_path }}/console#comtrade">TradeView</a><span class="crumb">/</span>贸易观测需求</div>
+    {% if requires_key %}<button id="needs-key-open" type="button" class="button secondary small">连接设置</button>{% endif %}
+  </header>
+  <main>
+    <div class="page-heading">
+      <div>
+        <h1>贸易观测需求</h1>
+        <p>查看 News2Douyin 提交的口径及其采集进度。</p>
+      </div>
+      <a class="button secondary" href="{{ root_path }}/customs/">导入海关原表</a>
+    </div>
+    <p id="needs-alert" class="notice danger" role="alert" hidden></p>
+    <p id="needs-notice" class="notice subtle" role="status" hidden></p>
+    <section class="card" id="needs-panel" hidden>
+      <div class="card-heading">
+        <div>
+          <h2>同步状态</h2>
+          <p id="needs-sync-note"></p>
+        </div>
+        <div class="needs-actions">
+          <button id="needs-run" class="button secondary" type="button" hidden>立即同步</button>
+          <button id="needs-refresh" class="button secondary" type="button">刷新状态</button>
+        </div>
+      </div>
+      <dl class="needs-metrics" id="needs-metrics"></dl>
+    </section>
+    <section class="card">
+      <div class="card-heading">
+        <div><h2 id="needs-table-title">观测列表</h2></div>
+        <div class="needs-actions" id="needs-filters">
+          <label>状态
+            <select id="needs-filter">
+              <option value="">全部</option>
+              <option value="pending_check">待核对</option>
+              <option value="pending_release">待发布确认</option>
+              <option value="needs_collection">待补采</option>
+              <option value="queued">已排队</option>
+              <option value="pending_import">待导入</option>
+              <option value="ready">已取得</option>
+              <option value="no_record">暂无可引用值</option>
+              <option value="inapplicable">口径不适用</option>
+              <option value="error">核对失败</option>
+              <option value="withdrawn">已撤回</option>
+            </select>
+          </label>
+        </div>
+        <div class="needs-actions" id="needs-detail-actions" hidden>
+          <a class="button secondary" href="{{ root_path }}/trade-needs/">查看全部</a>
+          <button id="needs-detail-refresh" class="button secondary" type="button">刷新状态</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>来源</th><th>统计月</th><th>商品与指标</th><th>报告方 → 伙伴</th><th>状态与说明</th><th>核对时间</th></tr></thead>
+          <tbody id="needs-rows"></tbody>
+        </table>
+      </div>
+      <div class="table-footer needs-pagination">
+        <button id="needs-more" class="button secondary small" type="button" hidden>下一页</button>
+      </div>
+    </section>
+    {% if requires_key %}
+    <dialog id="needs-key-dialog">
+      <form method="dialog">
+        <h2>连接设置</h2>
+        <label>TradeView API Key<input id="needs-key" type="password" autocomplete="off"></label>
+        <div class="needs-actions">
+          <button value="cancel" class="button secondary">取消</button>
+          <button value="save" class="button primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+    {% endif %}
+  </main>
+</body>
+</html>

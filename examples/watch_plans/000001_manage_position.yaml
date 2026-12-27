@@ -1,0 +1,60 @@
+name: 000001_manage_position
+symbol: 000001
+plan_type: manage_position
+status: active
+priority: high
+topic: 示例
+time_horizon: swing
+scan_frequency: daily_close
+
+thesis: >
+  已有底仓，若突破后缩量回踩并再次转强，考虑加仓；若出现高位分歧或结构转弱，则提示减仓/退出。
+
+position_state:
+  mode: holding
+  cost_basis: 12.35
+  position_size: 0.3
+
+add_gate:
+  required:
+    - type: has_narrative
+      narrative: pullback_confirmation
+  scoring:
+    - type: volume_shrink_max
+      value: 0.85
+      weight: 0.30
+    - type: close_above_ema20
+      weight: 0.25
+    - type: macd_hist_increasing
+      weight: 0.20
+    - type: adx_above
+      value: 20
+      weight: 0.25
+
+reduce_gate:
+  scoring:
+    - type: has_event
+      event: high_level_divergence
+      weight: 0.45
+    - type: has_narrative
+      narrative: strong_to_weak
+      weight: 0.35
+    - type: long_upper_shadow_with_volume_expand
+      weight: 0.20
+
+exit_gate:
+  required:
+    - type: break_platform_support
+      value: 0.005
+  scoring:
+    - type: unrealized_pct_below
+      value: -3
+      weight: 0.30
+    - type: has_event
+      event: failed_breakout
+      weight: 0.70
+
+thresholds:
+  trigger_score_watch: 0.35
+  trigger_score_prepare: 0.55
+  trigger_score_action: 0.75

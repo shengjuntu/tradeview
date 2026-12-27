@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>价格查询 · 统一价格库</title>
+<link rel="stylesheet" href="/pricedb/static/assets/ui.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">统一价格库<small>series + quote 一个模型，多源可插拔</small></div>
+  <nav><a href="/console#commodities">商品观察</a><a href="/pricedb/">概览</a><a href="/pricedb/query">价格查询</a><a href="/pricedb/sources">数据源</a></nav>
+</header>
+<main>
+  <div class="layout" id="layout">
+    <aside class="card side" id="side">
+      <h2>选择序列<button id="hideBtn" class="mini">收起</button></h2>
+      <div class="toolbar" style="margin-bottom:8px">
+        <select id="srcSel"><option value="">全部数据源</option></select>
+        <select id="catSel"><option value="">全部品类</option></select>
+      </div>
+      <input type="text" id="q" placeholder="搜代码 / 名称 / series_id，如 copper、CU.close" style="width:100%;margin-bottom:8px">
+      <div class="picker" id="picker"></div>
+      <div class="toolbar" style="margin-top:8px">
+        <button id="clearBtn">清空</button>
+        <span class="hint" id="selNote">已选 0 个</span>
+      </div>
+    </aside>
+
+    <section id="pane">
+      <div class="card">
+        <div class="toolbar">
+          <button id="showBtn" style="display:none">选择序列</button>
+          <label class="muted">变换 <select id="trSel">
+            <option value="index">归一(=100)</option>
+            <option value="none">原值</option>
+            <option value="yoy">同比%</option>
+            <option value="mom">环比%</option>
+          </select></label>
+          <label class="muted">对齐 <select id="alignSel">
+            <option value="raw">原始频率</option>
+            <option value="m">按月（期末）</option>
+            <option value="q">按季</option>
+            <option value="a">按年</option>
+          </select></label>
+          <label class="muted">起 <input type="date" id="start"></label>
+          <label class="muted">止 <input type="date" id="end"></label>
+          <button class="primary" id="drawBtn">绘图</button>
+          <button id="csvBtn">CSV</button>
+          <button id="xlsxBtn">Excel</button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div id="chart"></div>
+        <div class="hint" id="chartNote"></div>
+      </div>
+
+      <div class="card">
+        <h2>区间统计</h2>
+        <div class="scroll-x"><table id="statTbl">
+          <thead><tr><th>series_id</th><th>名称</th><th>期数</th><th>期初</th><th>期末</th>
+            <th>区间涨跌</th><th>均值</th><th>最小</th><th>最大</th></tr></thead>
+          <tbody></tbody></table></div>
+        <div class="hint">区间涨跌 = 期末/期初−1；不同频率的序列可以直接放在同一条时间轴上比较。</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="/pricedb/static/assets/api.js"></script>
+<script>
+navActive('/query');
+const $ = id => document.getElementById(id);
+const chart = echarts.init($('chart'));
+let ALL = [], selected = new Set();
+
+async function boot() {
+  const srcs = await jget('/sources');
+  srcs.forEach(s => $('srcSel').add(new Option(s.label, s.source)));
+  const cats = await jget('/categories');
+  cats.forEach(c => $('catSel').add(new Option(c.category || '其他', c.category || '其他')));
+
+  $('end').value = new Date().toISOString().slice(0, 10);
+  // 默认从 2015 起：这是本库日频源的最早日期，让跨源"归一"有共同基期
+  $('start').value = '2015-01-01';
+  $('srcSel').onchange = loadList;
+  $('catSel').onchange = loadList;
+  let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(loadList, 250); };
+  $('drawBtn').onclick = draw;
+  $('clearBtn').onclick = () => { selected.clear(); renderPicker(); draw(); };
+  $('csvBtn').onclick = () => exportAs('csv');
+  $('xlsxBtn').onclick = () => exportAs('xlsx');
+  $('trSel').onchange = draw;
+  $('alignSel').onchange = draw;
+
+  const setSide = (hide) => {
+    $('layout').classList.toggle('hide-side', hide);
+    $('showBtn').style.display = hide ? '' : 'none';
+    localStorage.setItem('pricedb_hide_side', hide ? '1' : '0');
+    setTimeout(() => chart.resize(), 60);
+  };
+  $('hideBtn').onclick = () => setSide(true);
+  $('showBtn').onclick = () => setSide(false);
+  setSide(localStorage.getItem('pricedb_hide_side') === '1');
+
+  await loadList();
+  // 跨源默认示例：世行铜价(月) + 沪铜主力(日) + 世行黄金 + 上金所金
+  ['wb:copper.monthly', 'ak.fut:CU.close', 'wb:gold.monthly', 'ak.sge:Au99.99.close']
+    .forEach(id => { if (ALL.some(s => s.series_id === id)) selected.add(id); });
+  renderPicker();
+  draw();
+}
+
+async function loadList() {
+  ALL = await jget('/series', { source: $('srcSel').value, category: $('catSel').value, q: $('q').value });
+  const ids = new Set(ALL.map(s => s.series_id));
+  [...selected].forEach(id => { if (!ids.has(id)) selected.delete(id); });
+  renderPicker();
+}
+
+function renderPicker() {
+  const box = $('picker');
+  let html = '', lastSrc = '';
+  ALL.forEach(s => {
+    if (s.source !== lastSrc) {
+      html += `<div class="grp">${s.source}</div>`;
+      lastSrc = s.source;
+    }
+    html += `<label><input type="checkbox" data-id="${s.series_id}" ${selected.has(s.series_id) ? 'checked' : ''}>
+      <span>${s.code}${s.field === 'monthly' || s.field === 'annual' ? '' : '.' + s.field}</span>
+      <span class="unit">${s.name && s.name.length < 18 ? s.name : ''} ${s.last_date || ''}</span></label>`;
+  });
+  box.innerHTML = html || `<div class="hint" style="padding:8px">无序列</div>`;
+  box.querySelectorAll('input').forEach(cb => {
+    cb.onchange = () => {
+      const id = cb.dataset.id;
+      if (cb.checked) { if (selected.size >= 8) { cb.checked = false; return; } selected.add(id); }
+      else selected.delete(id);
+      $('selNote').textContent = `已选 ${selected.size} 个`;
+      draw();
+    };
+  });
+  $('selNote').textContent = `已选 ${selected.size} 个`;
+}
+
+async function draw() {
+  if (!selected.size) {
+    chart.clear();
+    $('statTbl').querySelector('tbody').innerHTML = '';
+    $('chartNote').textContent = '请先选择序列';
+    return;
+  }
+  $('chartNote').textContent = '加载中…';
+  const params = {
+    ids: [...selected].join(','), start: $('start').value, end: $('end').value,
+    align: $('alignSel').value, transform: $('trSel').value,
+  };
+  const data = await jget('/wide', params);
+  $('chips').innerHTML = data.series.map(s =>
+    `<span class="chip">${s.source} · ${shortLabel(s)} ${s.name || ''}</span>`).join('');
+  if (!data.series.length) { chart.clear(); $('chartNote').textContent = '区间内无数据'; return; }
+
+  const series = data.series.map(s => ({
+    name: `${s.source}:${shortLabel(s)}`, type: 'line', showSymbol: false,
+    data: s.data, connectNulls: true, emphasis: { focus: 'series' },
+  }));
+  const vals = series.flatMap(s => s.data.filter(v => v != null));
+  const mx = Math.max(...vals), mn = Math.min(...vals);
+  const tr = $('trSel').value;
+  // 原值才锁轴范围；归一/同比/环比交给 ECharts 自适应，避免早期低值把整图压扁
+  const axis = { type: 'value', scale: true };
+  if (tr === 'none') { axis.max = Math.ceil(mx * 1.05); axis.min = Math.floor(mn * 0.95); }
+  chart.setOption({
+    animation: false,
+    tooltip: { trigger: 'axis', valueFormatter: v => (v == null ? '—' : Number(v).toFixed(2)) },
+    legend: { type: 'scroll', top: 0 },
+    grid: { left: 68, right: 30, top: 44, bottom: 58 },
+    xAxis: { type: 'category', data: data.dates, boundaryGap: false },
+    yAxis: axis,
+    dataZoom: [{ type: 'inside' }, { type: 'slider', height: 20, bottom: 10 }],
+    series,
+  }, true);
+  chart.resize();
+  $('chartNote').textContent = `${data.series.length} 条序列 · ${data.dates.length} 个时间点 · ` +
+    `${TRANSFORM_LABEL[$('trSel').value]} · ${ALIGN_LABEL[$('alignSel').value]}`;
+
+  const tb = $('statTbl').querySelector('tbody');
+  tb.innerHTML = `<tr><td colspan="9" class="loading">计算中…</td></tr>`;
+  const stats = await jget('/stats', {
+    ids: [...selected].join(','), start: $('start').value, end: $('end').value,
+  });
+  tb.innerHTML = stats.map(v => `<tr>
+      <td class="muted">${v.id}</td><td>${v.name || ''}</td><td>${v.n}</td>
+      <td>${fmt(v.first_value)}</td><td>${fmt(v.last_value)}</td>
+      <td class="${v.range_chg >= 0 ? 'up' : 'down'}">${v.range_chg == null ? '—' : pct(v.range_chg)}</td>
+      <td>${fmt(v.mean)}</td><td>${fmt(v.min)}</td><td>${fmt(v.max)}</td></tr>`).join('');
+}
+
+async function exportAs(fmt) {
+  if (!selected.size) return alert('请先选择序列');
+  const qs = new URLSearchParams({
+    ids: [...selected].join(','), start: $('start').value, end: $('end').value,
+    align: $('alignSel').value, transform: $('trSel').value, fmt,
+  });
+  const response = await fetch(API + '/export?' + qs, {headers: requestHeaders()});
+  if (!response.ok) { alert('导出失败（HTTP ' + response.status + '）'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await response.blob());
+  a.download = 'pricedb.' + fmt;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+window.addEventListener('resize', () => chart.resize());
+setTimeout(() => chart.resize(), 300);
+boot().catch(e => { $('chartNote').textContent = e.message; });
+</script>
+</body>
+</html>

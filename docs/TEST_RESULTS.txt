@@ -1,0 +1,362 @@
+TradeView Server 5.21.1 回归记录
+2026-12-05
+
+全量回归
+  python -m pytest -q，465 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，501 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+中国进出口总览商品占比布局
+  用本地 Parquet 复现长英文图例使桌面环形图覆盖商品排名。
+  验证 2048、1440、925、700、450 和 390px 宽度的进口、出口视图，图例和环形图保持在卡片内。
+  浏览器回归用长英文名称和无空格长字串核对图例换行、排名位置和可用宽度。
+  既有区域弦图、MCP 与只读 REST 回归通过。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.21.0 回归记录
+2026-12-05
+
+全量回归
+  python -m pytest -q，465 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，501 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+区域贸易弦图
+  用本地 Parquet 与 SQLite 核对进出方向独立、关税区去重、缺报、实报零、异常金额、HS 修订版和成员变化。
+  Chromium 桌面与 390px 手机验证弦和表格、键盘逐月下钻、来源文件与区域筛选。
+  官方 MCP 客户端核对区域贸易数据和逐月文件凭据同只读 REST 输出一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.20.0 回归记录
+2026-12-05
+
+全量回归
+  python -m pytest -q，463 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，484 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+贸易伙伴集中度与季节性
+  用本地 Parquet 和 SQLite 核对前 3 与前 5 大伙伴占比、已列占比下限、重叠关税区、零分母与金额矛盾。
+  核对季节性图历年同月对应、HS 修订版隔离、实际零、缺报与零同比基期，保留两期来源。
+  用 Chromium 核对桌面和 390px 手机图表、键盘选月、逐月排名、商品与单一贸易伙伴范围切换，以及年份和指标筛选。
+  官方 MCP 客户端核对集中度与季节性结果与只读 REST 一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.19.0 回归记录
+2026-12-05
+
+全量回归
+  python -m pytest -q，461 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，468 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+顺逆差瀑布图与商品结构堆叠面积图
+  用本地 Parquet 和 SQLite 核对同期与本期差额、正负商品贡献、其余已核验商品及未分解变动。
+  核对已核验月、缺报月、尚未核验月、显式零、HS 版本和商品范围隔离。
+  核对图表入口、键盘下钻、面积图进口及出口切换、金额和占比切换、逐月来源。
+  用 Chromium 检查桌面和 390px 手机布局、跨零瀑布图、密集标签间距和面积图断档。
+  官方 MCP 客户端核对伙伴瀑布图和商品结构趋势与只读 REST 返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.18.0 回归记录
+2026-12-05
+
+全量回归
+  python -m pytest -q，459 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，452 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+市场机会散点与商品伙伴热力图
+  核对散点跨分页、零进口额、基期为零、供应份额未知和实报零份额。
+  用本地 Parquet 和 SQLite 核对矩阵层级、贸易额、顺逆差、同比增减额及缺月。
+  核对区域报告成员变动使不可比的同比留空，并保留两期覆盖及原始观测。
+  Chromium 核对图表入口、散点键盘进市场详情、热力指标切换、格子进伙伴商品详情。
+  检查桌面与 390px 手机图面、横向布局和 12 × 12 矩阵。既有桑基图 PNG 下载通过。
+  官方 MCP 客户端核对散点和热力矩阵与只读 REST 返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.17.0 回归记录
+2026-12-04
+
+全量回归
+  python -m pytest -q，456 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，433 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+伙伴详情、商品结构与差额贡献
+  用两期月度 SQLite 和 Parquet 台账核对伙伴总差额、逐月证据、HS 章品目和子目。
+  核对可比商品对差额的正负贡献、未分解变动、实报零额、缺月、缺单边金额与 HS 版本隔离。
+  核对区域成员历史归属变化、较细分项与上级的金额冲突，避免生成虚假的同比贡献。
+  Chromium 在桌面和 390px 手机验证桑基图和差额榜点入、两期折线和差额柱、商品进出口切换、HS 钻取及浏览器返回。
+  检查桌面和手机图表截图、横向布局和逐月证据。既有双向桑基图 PNG 下载通过。
+  官方 MCP 客户端验证 china_trade_partner 与只读 REST 路径返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.16.0 回归记录
+2026-12-04
+
+全量回归
+  python -m pytest -q，454 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，411 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 和离线构建的 wheel 已核对源文件与 Web 资产。
+
+进出口对照
+  核对同一窗口和 HS 版本的进出口全球合计、伙伴差额、顺差、逆差和明确报零。
+  核对缺月、缺单边数据、分组成员不一致和仅有全球合计的本地结果。
+  核对小额伙伴由两侧共用同一分组，以及各侧总量和未分列差额。
+  Chromium 在桌面和 390px 手机验证共享比例尺、双侧联动高亮、正负条形、区间和覆盖切换。
+  实际下载双向桑基图 PNG，并查看两种屏幕下的代表性图表与金额标签。
+  官方 MCP 客户端验证 china_trade_balance 与只读 REST 路径返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.15.0 回归记录
+2026-12-03
+
+全量回归
+  python -m pytest -q，451 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，406 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 与离线构建出的 wheel 已核对 Python、JSON、HTML、CSS 和 JS 文件。
+
+逐国流向、进口与区间累计
+  用 110 个伙伴核对桑基图覆盖所有已报告正值伙伴，独立于排名表分页。
+  核对按累计金额合并 5% 尾部、差额单列、真实零值和空缺金额。
+  核对进口与出口独立取数、跨年累计和同一 HS 版本。缺月保留缺口，分别核对台账和全球分母。
+  核对同一区间内按报告月归属合并欧盟和东盟。单月金额冲突不能被其他月份抵消。
+  Chromium 用桌面和 390px 手机查看进口流向、切换区间、展开覆盖、合并尾部及打开逐月趋势。
+  实际下载并解码进出口 PNG。用多伙伴样例检查两种屏幕下标签无重叠。
+  官方 MCP 客户端验证进口、月份窗口和尾部参数与 REST 返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.14.0 回归记录
+2026-12-03
+
+全量回归
+  python -m pytest -q，447 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，400 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 与离线构建出的 wheel 已核对 Python、JSON、HTML、CSS 和 JS 文件。
+
+区域流向与 PNG
+  同一批交易记录分别按国家、欧盟、东盟、两者各自合并及联合国 M49 大洲口径核对。
+  各图合计与分母守恒，官方 World 和地区汇总行未重复加入成员金额。
+  核对英国退出欧盟和东帝汶加入东盟前后的月份，核对已知重叠关税区与冲突金额。
+  核对前几项与全部目的地、子地区缺失金额及已列成员的来源编号。
+  Chromium 桌面及 390px 手机验证区域切换、展开成员、整数与小数金额及真实 PNG 下载。
+  实际解码了 PNG 文件头与尺寸，核对月份、HS、口径和来源。人工查看代表性浏览器截图与 PNG。
+  官方 MCP 客户端验证地区分组和全部流向参数与 REST 返回一致。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.13.0 回归记录
+2026-12-03
+
+全量回归
+  python -m pytest -q，444 passed，0 skipped，2 warnings。
+  控制台 JavaScript 回归覆盖 137 个请求，390 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 与离线构建出的 wheel 已核对 Python、JSON、HTML、CSS 和 JS 文件。
+
+桑基图回归
+  本地 SQLite 和 Parquet 验证完整月份、部分分片、缺少全球合计、全球合计不一致以及目的地全部报零。
+  已观测小计与各条线宽同口径。World 份额仅在可对账时显示。地区汇总与未知金额未计入。
+  针对第 2 页仅有一条表格记录的场景，验证流向图仍包含完整的已观测目的地集合。
+  Chromium 验证桌面和 390px 手机布局、键盘选中国家并打开月度曲线、日期切换和缺少整月数据时的金额图。
+  另用十条带标签的模拟流向检查桌面和手机截图，目的地标签无重叠，页面无横向溢出。
+  官方 MCP 客户端验证三个中国出口工具与 REST 返回一致。目的地工具内含流向图所用金额数据。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.12.0 回归记录
+2026-12-03
+
+全量回归
+  python -m pytest -q，443 passed，0 skipped，2 warnings。
+  Chromium 实测覆盖桌面与 390px，官方 MCP SDK 走 Streamable HTTP。
+  控制台 JavaScript 回归覆验 137 个请求，390 个 DOM ID，无错误。行情与 K 线回归通过。
+  源码 ZIP 与离线构建出的 wheel 已核对 Python、JSON、HTML、CSS 和 JS 文件。
+
+中国出口总览专项
+  用本地 SQLite 台账和 Parquet 测试中国报告方的出口，对照进口、再出口、不同 HS 版本和其他报告国家。
+  最近可核验月份、HS 两位→四位→六位钻取、分页、饼图余额、目的地按伙伴分组均通过。
+  桑基图中每条带宽基于中国申报的出口额，筛选商品后改用该商品的 World 金额与已列伙伴。
+  验证明细不重复合计 World、区域汇总或运输分项。占比在台账未核验及金额矛盾时留空。
+  曲线保留缺月间断和明确上报的零。逐月结果携带任务与文件编号。
+  Chromium 实测从商品曲线打开目的地、返回原商品并连接已有全球进口市场分析。
+  三个新增 MCP 工具与对应 REST 结果逐字段一致，验证专用只读密钥。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.11.0 回归记录
+2026-12-02
+
+整包回归
+  从源码 ZIP 解压到干净目录，运行 python -m pytest -q。
+  438 passed，0 skipped，2 warnings。
+  包含真实 Chromium、官方 MCP ClientSession 及既有股票、价格和贸易查询回归。
+  控制台 JavaScript 回归覆盖 137 个请求、352 个 DOM ID、0 个错误。行情与 K 线回归通过。
+
+UN Comtrade 专项
+  旧台账补齐报告国排名。国家优先级按中国、美国、2025 年其余名义 GDP、无 GDP 的报告区排列。
+  中国旧月份先于美国新月份，同一排名最新月份先执行，到期重试可穿插，同国冷却中的任务不阻塞队列。
+  以 234,244 行、单次 50,000 行上限的模拟月度数据核对。先创建流向分片，根任务零上游请求。
+  12 个分片合计 234,244 行，JSON 与 Parquet 按叶子任务登记，根任务按目录核对完成。
+  使用本地 HTTP 验证缓慢响应、下载字节与截断时拒绝完成，使用临时 SQLite 注入线程异常并恢复原任务。
+  真实 Chromium 在桌面和 390px 窄屏核对当前国家、月份、响应阶段和最近事件。验证中国完成后轮到美国。
+  生产采集服务未部署本版本，生产 API 和订阅未参与测试。
+
+历史版本记录
+
+TradeView Server 5.10.0 回归记录
+2026-12-01
+
+完整回归
+  从源码 ZIP 解压至干净目录运行 Python 全套测试，432 passed，2 warnings。
+  Python 3.12.14，DuckDB 2.0.1，PyArrow 26.0.1，官方 MCP SDK 1.29.0。
+  开启 TRADE_VIEW_TEST_CHROMIUM，回归包含真实无头 Chromium 和 MCP ClientSession。
+  node tests/console_v51_harness.js 覆盖 135 次请求、347 个 DOM ID、0 错误。
+  node tests/stock_chart_harness.js 通过（行情表、日 K 线、来源和重试）。
+  从源码包离线构建 wheel，核对所有 Python、HTML、CSS 和 JS 资产、5.10.0 元数据、MCP 依赖和 stdio 命令入口。
+
+贸易查询和统计验收
+  FastAPI、SQLite 台账和本地 Parquet。额外浏览器验收使用 3 个市场、71 个模拟国家月、426 行原始观察。
+  在桌面及 390px 窄屏验证选择商品 → 市场排名 → 市场详情和对比流向 → 月度凭据 → 贸易明细，HS 返回分析及浏览器返回。
+  选择同一商品和窗口后，MCP 与 REST 的明细、分组统计、市场排名和详情逐字段一致。
+  模拟市场的 World 进口额从 12,000 增至 14,400 美元，中国份额从 20% 降至 18%。
+  中国供应额增量 192 美元，市场规模贡献 +480，份额贡献 −288。
+  明确报告的零金额保留 0。缺一个月份时，完整金额为空，部分小计和缺口可核对。
+  同一报告国/伙伴和版本下验证进口、出口、三种分组、小计与来源文件。
+  使用官方客户端实际调用全部七项工具，Streamable HTTP 与 stdio 均通过。
+  分别验证专用密钥、管理密钥、未授权、调用参数错误及 Agent 密钥访问管理写入被拒。
+  未访问 192.168.0.234、生产数据库、上游订阅或 LLM。
+
+复验
+  python -m pytest -q
+  安装 Playwright 并提供 Chromium 可执行文件后，可单测浏览器、REST 和官方 MCP 的一致性：
+  TRADE_VIEW_TEST_CHROMIUM=/path/to/chromium python -m pytest -q tests/test_trade_workbench_e2e.py
+
+以下为历史版本记录。
+
+Trade-View Server 5.9.0 回归记录
+2026-12-01
+
+完整回归
+  Python 3.12.14 和 DuckDB 2.0.1 环境下运行 python -m pytest -q。
+  395 passed, 2 warnings。两条提示来自 FastAPI / Starlette 的测试依赖。
+  控制台 JavaScript 回归覆盖 125 个请求、0 个错误，行情表与 K 线脚本通过。
+
+HS 主控制台验收
+  真实 Chromium、FastAPI、临时 SQLite 和本地贸易样例，使用产品归类的本地规则。
+  GET /hs-catalog/ 和 /hs-catalog 一次跳转至 /console#hs-catalog。
+  带报告国、流向、月份或商品编码的旧链接保留已支持的筛选条件。
+  验证实际渲染的页面只有一套导航，348 个 HTML ID 均唯一，工作区标签与控件正确关联。
+  在主控制台设置访问密钥后，导入 6 个样例节点，可展开 85 → 8501 → 850152。
+  选择含前导零的 010121，能够带回中国报告国的明细查询。
+  使用电机示例归类，点 850152 查询到本地两个月份的样例；前进和后退保留所填产品及候选。
+  桌面与 390px 手机视口均通过。打开默认股票行情不会产生 HS 数据请求。
+  另验证独立模式可以启动，已有 SQLite 经主控制台直接读取。
+  本次在本地验收，未在 192.168.0.234 部署，也未调用真实订阅或 LLM。
+
+以下为历史版本记录。
+
+Trade-View Server 5.8.0 回归记录
+2026-12-01
+
+本地 Linux / Python 3.12.14 / DuckDB 2.0.1 / pandas 2.3.3 / PyArrow 26.0.1
+  python -m pytest -q
+  393 passed, 2 warnings in 68.57s (0:01:08)
+  两条提示均来自 FastAPI / Starlette 的 TestClient 依赖弃用提示。
+  同环境原版 5.7.2 共 366 项通过。
+
+全球贸易采集
+  本地模拟 UN Comtrade HTTP，使用真实 FastAPI、SQLite 和 Parquet。
+  验证两个报告国的三份数据集、按月由新到旧、补历史时发现新发布、
+  HTTP 503 后自动重试、配额耗尽后续采，以及重启后保留开启或暂停状态。
+  27,510 条模拟目录全量建队，重复生成新增 0 个根任务。
+  对照目录总数验证覆盖，不重复计算拆分子任务或重复根任务。
+  限流期间全账号等待，上游拒绝密钥时停止请求，更换密钥后恢复。
+
+浏览器与接口
+  在真实 Chromium 的桌面与 390px 手机视口操作持续同步页。
+  观察到 3/3 个数据集、6 条已核对记录；明细可按报告国和 HS 编码查询。
+  保存和替换的测试密钥均可按需查看，20 秒后或离开页面会自动隐藏。
+  常规状态请求不含密钥明文，明文响应使用 no-store。
+  node tests/console_v51_harness.js：112 个请求，0 个错误。
+  node tests/stock_chart_harness.js：行情表和 K 线用例通过。
+  本次未在 192.168.0.234 安装新版本，也未使用真实 UN Comtrade 订阅。
+
+以下为历史版本记录。
+
+Trade-View Server 5.7.2 回归记录
+2026-11-30
+
+部署机 234 的 5.7.1 现场记录（据用户回报）
+  version=5.7.1，314 个文件的 SHA-256 校验通过。
+  日线 9,413,879 行，范围 20180102 至 20261120。
+  商品观察代理至 PriceDB 8849，Comtrade 测得 875 行并写入 JSON 和 Parquet。
+  pytest 为 346 passed、14 failed。下列 5.7.2 记录来自独立本地验证，
+  234 上运行的依赖版本和 5.7.2 实机验收尚待核对。
+
+同环境对照
+  Linux x86_64，Python 3.12.14，pandas 2.3.3，PyArrow 26.0.1，
+  NumPy 2.3.5，pytest 9.2.0，pandas-market-calendars 5.7.0。
+  5.5.1 / DuckDB 2.0.1 / test_incremental_planner.py     16 passed
+  5.7.1 / DuckDB 2.0.1 / test_incremental_planner.py     14 passed, 2 failed
+  5.7.1 / DuckDB 2.0.1 / 完整 pytest                    346 passed, 14 failed
+
+5.7.2 完整 pytest，各行在独立临时数据目录运行
+  DuckDB 1.0.0 / 366 passed, 2 warnings in 73.14s (0:01:13)
+  DuckDB 1.4.5 / 366 passed, 2 warnings in 80.29s (0:01:20)
+  DuckDB 2.0.0 / 366 passed, 2 warnings in 84.74s (0:01:24)
+  DuckDB 2.0.1 / 366 passed, 2 warnings in 84.55s (0:01:24)
+
+DuckDB 写入
+  5.7.1 在标量查询只取一行后，复用仍有结果待取的连接注册 Arrow 临时表。
+  DuckDB 2.0.x 返回 Resource In Use Error: connection has an unfinished result from execute()。
+  5.7.2 以单独的写游标完成注册、限定范围替换、提交或回滚。已验证未读完的查询
+  可继续读取，写入失败保留原分区，再次提交只替换目标范围。
+  在 DuckDB 1.0.0 也验证了重复写入、公告 PDF 元数据维护和按范围更新短线投影。
+
+Comtrade 调度
+  5.7.1 在真实队列线程和 SQLite 中可自动重试单一暂时失败的任务。
+  另构造 27,510 个较早的待采任务、1 个到期重试和 3 次可用额度，
+  5.7.1 把 3 次额度都用在待采任务；5.7.2 在额度内完成重试并继续采新任务。
+  测试使用受控上游，未使用部署机的订阅密钥。现场未自动恢复的具体原因仍待查。
+  在采集台账可核对内置/外置、运行状态、剩余额度、到期/等待重试数量及时间。
+
+复现方法
+  在独立 Python 环境中分别安装所需 DuckDB 版本及项目测试依赖。
+  示例（使用 DuckDB 2.0.1）：
+    python -m pip install -e ".[dev,overseas]" duckdb==2.0.1 pandas==2.3.3 pyarrow==26.0.1
+    python -m pytest -q
+  仅复测原来的 14 项，可将以下 node ID 作为 pytest 参数：
+    tests/test_incremental_planner.py::test_failed_partition_retries_without_redownloading_success
+    tests/test_incremental_planner.py::test_verified_symbol_scope_deleted_from_canonical_is_replanned
+    tests/test_stock_smart_sync.py::test_china_cutoff_verified_calendar_and_idempotency
+    tests/test_stock_smart_sync.py::test_single_stock_evidence_and_lost_physical_rows_get_repaired
+    tests/test_stock_smart_sync.py::test_partial_empty_failure_transient_retry_and_resume
+    tests/test_stock_smart_sync.py::test_managed_history_and_storage_gap_survive_long_offline_period
+    tests/test_stock_smart_sync.py::test_missing_access_and_stock_name_failure_have_distinct_outcomes
+    tests/test_stock_smart_sync.py::test_all_source_responses_empty_is_failed_and_retryable
+    tests/test_stock_smart_sync.py::test_failed_exchange_only_and_stock_list_ttl
+    tests/test_stock_smart_sync.py::test_optional_metrics_independent_and_scoped_retries
+    tests/test_stock_smart_sync.py::test_reopened_store_resumes_after_worker_stopped_between_dates
+    tests/test_stock_smart_sync.py::test_long_preupgrade_gap_fetches_calendar_in_configured_batches
+    tests/test_v51_integration.py::test_explicit_adoption_reuses_history_then_converts_with_backup
+    tests/test_v51_integration.py::test_existing_symbols_mode_is_based_on_adopted_evidence

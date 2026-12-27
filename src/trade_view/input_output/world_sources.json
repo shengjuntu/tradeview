@@ -1,0 +1,342 @@
+{
+  "adb": {
+    "2018": {
+      "name": "ADB-MRIO62-2018_September 2024.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/16"
+    },
+    "2019": {
+      "name": "ADB-MRIO62-2019_September 2024.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/17"
+    },
+    "2020": {
+      "name": "ADB-MRIO62-2020_September 2024.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/76"
+    },
+    "2021": {
+      "name": "ADB-MRIO62-2021_August 2024.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/329"
+    },
+    "2022": {
+      "name": "ADB-MRIO62-2022_July 2025.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/330"
+    },
+    "2023": {
+      "name": "ADB-MRIO62-2023_July 2025.xlsx",
+      "url": "https://kidb.adb.org/download/mrio-file/331"
+    }
+  },
+  "figaro": {
+    "2010": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2010.csv",
+      "url": "https://circabc.europa.eu/rest/download/810676bb-e3d8-4abe-a75e-c4fc5d059f1e"
+    },
+    "2011": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2011.csv",
+      "url": "https://circabc.europa.eu/rest/download/dcbc0884-f4e4-46af-bf3f-462937f59ee3"
+    },
+    "2012": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2012.csv",
+      "url": "https://circabc.europa.eu/rest/download/38e5a3a3-1ae1-408b-8901-153ef6652829"
+    },
+    "2013": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2013.csv",
+      "url": "https://circabc.europa.eu/rest/download/42d4f65d-3c5b-4eb3-8391-46314801b359"
+    },
+    "2014": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2014.csv",
+      "url": "https://circabc.europa.eu/rest/download/85d3f6de-3510-45ff-96c9-11da9f1e325a"
+    },
+    "2015": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2015.csv",
+      "url": "https://circabc.europa.eu/rest/download/e989cc76-52f5-4cd9-ba8c-5764fafde13a"
+    },
+    "2016": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2016.csv",
+      "url": "https://circabc.europa.eu/rest/download/2e7bc8e5-ee0c-4e57-a082-60a9fb59ee73"
+    },
+    "2017": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2017.csv",
+      "url": "https://circabc.europa.eu/rest/download/0bd4147b-d06b-4800-87e4-c479352e88ba"
+    },
+    "2018": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2018.csv",
+      "url": "https://circabc.europa.eu/rest/download/40c2349e-1ba7-48b5-b4a3-4f00b78f2283"
+    },
+    "2019": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2019.csv",
+      "url": "https://circabc.europa.eu/rest/download/ba9d7f3a-a381-49f2-998d-64fec81c3d35"
+    },
+    "2020": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2020.csv",
+      "url": "https://circabc.europa.eu/rest/download/28d77fbf-50c2-475c-8ba6-c97b02a69039"
+    },
+    "2021": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2021.csv",
+      "url": "https://circabc.europa.eu/rest/download/57fd3555-51db-4f03-b765-3cb7fcfe3007"
+    },
+    "2022": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2022.csv",
+      "url": "https://circabc.europa.eu/rest/download/f1330ee5-2841-4f3a-949c-20f36d068714"
+    },
+    "2023": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2023.csv",
+      "url": "https://circabc.europa.eu/rest/download/836a0346-bdb5-4d8a-bbea-b3bd583a53c9"
+    },
+    "2024": {
+      "name": "matrix_eu-ic-io_ind-by-ind_26ed_2024.csv",
+      "url": "https://circabc.europa.eu/rest/download/8ac7da34-911e-4a91-ab1c-8aec1a574381"
+    }
+  },
+  "icio": {
+    "1995": {
+      "name": "1995_SML.csv",
+      "url": null
+    },
+    "1996": {
+      "name": "1996_SML.csv",
+      "url": null
+    },
+    "1997": {
+      "name": "1997_SML.csv",
+      "url": null
+    },
+    "1998": {
+      "name": "1998_SML.csv",
+      "url": null
+    },
+    "1999": {
+      "name": "1999_SML.csv",
+      "url": null
+    },
+    "2000": {
+      "name": "2000_SML.csv",
+      "url": null
+    },
+    "2001": {
+      "name": "2001_SML.csv",
+      "url": null
+    },
+    "2002": {
+      "name": "2002_SML.csv",
+      "url": null
+    },
+    "2003": {
+      "name": "2003_SML.csv",
+      "url": null
+    },
+    "2004": {
+      "name": "2004_SML.csv",
+      "url": null
+    },
+    "2005": {
+      "name": "2005_SML.csv",
+      "url": null
+    },
+    "2006": {
+      "name": "2006_SML.csv",
+      "url": null
+    },
+    "2007": {
+      "name": "2007_SML.csv",
+      "url": null
+    },
+    "2008": {
+      "name": "2008_SML.csv",
+      "url": null
+    },
+    "2009": {
+      "name": "2009_SML.csv",
+      "url": null
+    },
+    "2010": {
+      "name": "2010_SML.csv",
+      "url": null
+    },
+    "2011": {
+      "name": "2011_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=1f791bc6-befb-45c5-8b34-668d08a1702a"
+    },
+    "2012": {
+      "name": "2012_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=1f791bc6-befb-45c5-8b34-668d08a1702a"
+    },
+    "2013": {
+      "name": "2013_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=1f791bc6-befb-45c5-8b34-668d08a1702a"
+    },
+    "2014": {
+      "name": "2014_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=1f791bc6-befb-45c5-8b34-668d08a1702a"
+    },
+    "2015": {
+      "name": "2015_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=1f791bc6-befb-45c5-8b34-668d08a1702a"
+    },
+    "2016": {
+      "name": "2016_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=d1ab2315-298c-4e93-9a81-c6f2273139fe"
+    },
+    "2017": {
+      "name": "2017_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=d1ab2315-298c-4e93-9a81-c6f2273139fe"
+    },
+    "2018": {
+      "name": "2018_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=d1ab2315-298c-4e93-9a81-c6f2273139fe"
+    },
+    "2019": {
+      "name": "2019_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=d1ab2315-298c-4e93-9a81-c6f2273139fe"
+    },
+    "2020": {
+      "name": "2020_SML.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=d1ab2315-298c-4e93-9a81-c6f2273139fe"
+    }
+  },
+  "icio-cn-2021": {
+    "1995": {
+      "name": "ICIO2021_1995.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=91d8e84b-7406-46b9-af5f-ec096242755c",
+      "bundle": "ICIO_1995-1999.zip",
+      "sha256": "0bb86a4ce10f3b04b01a192d635e6757b77dbcae68708e9376bae2365da8345b"
+    },
+    "1996": {
+      "name": "ICIO2021_1996.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=91d8e84b-7406-46b9-af5f-ec096242755c",
+      "bundle": "ICIO_1995-1999.zip",
+      "sha256": "c369cb5d7def8cf956ba850c2eb349ada76094ad737ef649c6bd614e2d19db0f"
+    },
+    "1997": {
+      "name": "ICIO2021_1997.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=91d8e84b-7406-46b9-af5f-ec096242755c",
+      "bundle": "ICIO_1995-1999.zip",
+      "sha256": "d5194d8cad0481068f4d42a14ddc93c2a1e022d5d0e3cc1dbaf5ef979c5cf451"
+    },
+    "1998": {
+      "name": "ICIO2021_1998.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=91d8e84b-7406-46b9-af5f-ec096242755c",
+      "bundle": "ICIO_1995-1999.zip",
+      "sha256": "dd0dbedd087ac32a2b30415ae5d6d499e6fee995208899494e78eca53ce24868"
+    },
+    "1999": {
+      "name": "ICIO2021_1999.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=91d8e84b-7406-46b9-af5f-ec096242755c",
+      "bundle": "ICIO_1995-1999.zip",
+      "sha256": "f0c30b702eebd879092530667ecda7c92d0ae066b14a28bcc87e496e787111bb"
+    },
+    "2000": {
+      "name": "ICIO2021_2000.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=8adf89dd-18b4-40fe-bc7f-c822052eb961",
+      "bundle": "ICIO_2000-2004.zip",
+      "sha256": "0f30f0c9a00aae5c9863a1a840fe49fe3c29e5833418369ae3ca986bac6dc5c4"
+    },
+    "2001": {
+      "name": "ICIO2021_2001.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=8adf89dd-18b4-40fe-bc7f-c822052eb961",
+      "bundle": "ICIO_2000-2004.zip",
+      "sha256": "91d402988c7c7f24c3bef614442234ac0b9db0fb5adfc71e6f29f164db2036fb"
+    },
+    "2002": {
+      "name": "ICIO2021_2002.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=8adf89dd-18b4-40fe-bc7f-c822052eb961",
+      "bundle": "ICIO_2000-2004.zip",
+      "sha256": "0f721058120d32fb9cba3301971a2cb614704d2666e88f19cc9458bcd055909d"
+    },
+    "2003": {
+      "name": "ICIO2021_2003.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=8adf89dd-18b4-40fe-bc7f-c822052eb961",
+      "bundle": "ICIO_2000-2004.zip",
+      "sha256": "da5b7a74926569d9b8d2c374dce136ad33090a89881be6d9f2d062eefeb97532"
+    },
+    "2004": {
+      "name": "ICIO2021_2004.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=8adf89dd-18b4-40fe-bc7f-c822052eb961",
+      "bundle": "ICIO_2000-2004.zip",
+      "sha256": "f5cc66574ef62b959467952ba086c38d352db85fb3046f19cbc6dafb36428d82"
+    },
+    "2005": {
+      "name": "ICIO2021_2005.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=fe218690-0a3b-44aa-a82c-b3e3da6d24db",
+      "bundle": "ICIO_2005-2009.zip",
+      "sha256": "3dfe4345e5f72eda2fae780ffbb06bb1853c7b63af7088661176272dcc9cbc59"
+    },
+    "2006": {
+      "name": "ICIO2021_2006.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=fe218690-0a3b-44aa-a82c-b3e3da6d24db",
+      "bundle": "ICIO_2005-2009.zip",
+      "sha256": "bf5dee879b3d2d19f9bb6405164480a6e595755ecc3f702ea113c0aaa7072c53"
+    },
+    "2007": {
+      "name": "ICIO2021_2007.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=fe218690-0a3b-44aa-a82c-b3e3da6d24db",
+      "bundle": "ICIO_2005-2009.zip",
+      "sha256": "988743135455b5d7441ca77a21d875f9764cf0a0753bb006cb17e5942b48ed90"
+    },
+    "2008": {
+      "name": "ICIO2021_2008.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=fe218690-0a3b-44aa-a82c-b3e3da6d24db",
+      "bundle": "ICIO_2005-2009.zip",
+      "sha256": "dc6050ab7f34f239ca96ad65a0b93f1ce14d0e227d512fad1e71e78653458627"
+    },
+    "2009": {
+      "name": "ICIO2021_2009.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=fe218690-0a3b-44aa-a82c-b3e3da6d24db",
+      "bundle": "ICIO_2005-2009.zip",
+      "sha256": "7311768ff25d7037048610239e521f602884e7005d8a41d3a4c3e99c75cf1cb3"
+    },
+    "2010": {
+      "name": "ICIO2021_2010.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=2c2f499f-5703-4034-9457-2f7518e8f2fc",
+      "bundle": "ICIO_2010-2014.zip",
+      "sha256": "3ca814c3351ecf2cfd42f5f84d95efc78f064f6693612bf22af9bd0ea3d81eb0"
+    },
+    "2011": {
+      "name": "ICIO2021_2011.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=2c2f499f-5703-4034-9457-2f7518e8f2fc",
+      "bundle": "ICIO_2010-2014.zip",
+      "sha256": "9bf1788f77c471715eaba62e6e5c938f12219826cf5818f95cf4ca1523000c37"
+    },
+    "2012": {
+      "name": "ICIO2021_2012.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=2c2f499f-5703-4034-9457-2f7518e8f2fc",
+      "bundle": "ICIO_2010-2014.zip",
+      "sha256": "3c9816e4bf4d48de11e43a186b5fa9ee5bae6ba109591fbd078c8c2cba2a8912"
+    },
+    "2013": {
+      "name": "ICIO2021_2013.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=2c2f499f-5703-4034-9457-2f7518e8f2fc",
+      "bundle": "ICIO_2010-2014.zip",
+      "sha256": "96b69419081290e2aecdbd84d0a77fa33e6cf691c99bf61775bc5a66f4255123"
+    },
+    "2014": {
+      "name": "ICIO2021_2014.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=2c2f499f-5703-4034-9457-2f7518e8f2fc",
+      "bundle": "ICIO_2010-2014.zip",
+      "sha256": "025f3d2c96cf080ffead8e67867b4e26258d3c5b4528f96ee16431814bd159d8"
+    },
+    "2015": {
+      "name": "ICIO2021_2015.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=59a3d7f2-3f23-40d5-95ca-48da84c0f861",
+      "bundle": "ICIO_2015-2018.zip",
+      "sha256": "5caaeea57be99df2eff91fa9350959f341c87d13c860b8461e541a8f71a4882d"
+    },
+    "2016": {
+      "name": "ICIO2021_2016.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=59a3d7f2-3f23-40d5-95ca-48da84c0f861",
+      "bundle": "ICIO_2015-2018.zip",
+      "sha256": "afde675da7ecc010881fa41966d6fbbecc4deccfd574360496f975ec9f2127ff"
+    },
+    "2017": {
+      "name": "ICIO2021_2017.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=59a3d7f2-3f23-40d5-95ca-48da84c0f861",
+      "bundle": "ICIO_2015-2018.zip",
+      "sha256": "0bd753cd5676b6eede5761f2b6d311cd11840effa48fe0fac1d94c495dfd614f"
+    },
+    "2018": {
+      "name": "ICIO2021_2018.csv",
+      "url": "https://stats.oecd.org/wbos/fileview2.aspx?IDFile=59a3d7f2-3f23-40d5-95ca-48da84c0f861",
+      "bundle": "ICIO_2015-2018.zip",
+      "sha256": "2c37a33f8932349368f5f7af008f92d3fe76914a3afa9dc7abf0ea8379736cbe"
+    }
+  }
+}

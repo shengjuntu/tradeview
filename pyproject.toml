@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trade-view"
+version = "5.37.0"
+description = "TradeView data collection server, research APIs and operations console"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+  { name = "shengjuntu" }
+]
+dependencies = [
+  "pandas>=2.0",
+  "numpy>=1.24",
+  "pyarrow>=14.0",
+  "PyYAML>=6.0",
+  "matplotlib>=3.7",
+  "tqdm>=4.66",
+  "duckdb>=1.0.0",
+  "scipy>=1.11",
+  "threadpoolctl>=3.1",
+  "fastapi>=0.110",
+  "pydantic>=2.7",
+  "uvicorn>=0.29",
+  "requests[socks]>=2.31",
+  "httpx[socks]>=0.27",
+  "Jinja2>=3.1",
+  "SQLAlchemy>=2.0,<3",
+  "pydantic-settings>=2.2",
+  "cryptography>=42",
+  "openpyxl>=3.1",
+  "defusedxml>=0.7.1",
+  "python-multipart>=0.0.22,<1",
+  "mcp>=1.29,<2"
+]
+
+[project.optional-dependencies]
+prices = ["akshare>=1.20", "worldbank-commodities>=0.1"]
+legacy_gui = ["PyQt6>=6.7", "pyqtgraph>=0.13.7"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.5"]
+tushare = ["tushare>=1.4"]
+overseas = ["yfinance>=0.2.65,<2", "pandas-market-calendars>=5.1,<6"]
+data_sources = [
+  "akshare>=1.12.0",
+  "tushare>=1.2.89",
+  "baostock>=0.8.9"
+]
+ta_features = [
+  "TA-Lib>=0.6.5"
+]
+
+[project.urls]
+Repository = "https://github.com/shengjuntu/tradeview"
+Issues = "https://github.com/shengjuntu/tradeview/issues"
+
+[project.scripts]
+trade-view-cli = "trade_view.app.cli:main"
+trade-view-server = "trade_view.server.cli:main"
+trade-view = "trade_view.app.cli:main"
+trade-view-mcp = "trade_view.server.trade_mcp:stdio_main"
+trade-view-hs = "trade_view.hs_catalog.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"trade_view.tariffs" = ["markets.json"]
+"trade_view.gta" = ["UNICODE-LICENSE.txt"]
+"trade_view.input_output" = ["nbs2023.json", "nbs_history.json", "dosm_labels.json", "icio2026.json", "world_sources.json", "world_regions.json", "world_labels.json"]
+"trade_view.hs_catalog" = ["templates/*.html", "static/*.js", "static/*.css", "static/vendor/*.css", "static/vendor/*.LICENSE.txt"]
+"trade_view.comtrade" = ["LICENSE", "reporter_gdp.json"]
+"trade_view.pricedb" = ["static/*.html", "static/assets/*.js", "static/assets/*.css"]
+"trade_view.server" = ["web/*.html", "web/*.css", "web/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

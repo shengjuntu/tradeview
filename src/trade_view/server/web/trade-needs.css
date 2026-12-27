@@ -1,0 +1,108 @@
+.trade-needs main {
+  max-width: 1230px;
+  padding-bottom: 36px;
+}
+
+.trade-needs .card {
+  margin-bottom: 18px;
+}
+
+.trade-needs .topbar a {
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+
+.needs-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.needs-actions select {
+  min-width: 140px;
+}
+
+.needs-metrics {
+  display: flex;
+  gap: 14px 28px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 6px 24px 22px;
+}
+
+.needs-metrics dt,
+.needs-subtext {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.needs-metrics dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.needs-state {
+  display: inline-block;
+  background: #eef3f5;
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.needs-state[data-state="ready"] {
+  color: var(--teal-dark);
+  background: var(--teal-light);
+}
+
+.needs-state[data-state="error"] {
+  color: var(--danger);
+  background: #f9ebeb;
+}
+
+.needs-subtext {
+  display: block;
+  margin-top: 4px;
+}
+
+.needs-pagination {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.trade-needs dialog {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 22px;
+  min-width: min(360px, 94vw);
+}
+
+.trade-needs dialog::backdrop {
+  background: #172b3750;
+}
+
+.trade-needs dialog .needs-actions {
+  margin-top: 14px;
+}
+
+@media (max-width: 600px) {
+  .trade-needs main {
+    padding: 18px 12px;
+  }
+
+  .trade-needs .topbar {
+    padding: 0 12px;
+  }
+
+  .trade-needs .page-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .needs-metrics {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}

@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>TradeView · 数据服务控制台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ root_path }}/static/console.css?v=5110">
+  <link rel="stylesheet" href="{{ root_path }}/static/stock-chart.css?v=570">
+  <link rel="stylesheet" href="{{ root_path }}/static/stock-demand.css?v=570">
+  <script src="{{ root_path }}/static/stock-chart.js?v=570" defer></script>
+  <script src="{{ root_path }}/static/stock-workbench.js?v=570" defer></script>
+  <script src="{{ root_path }}/static/stock-demand.js?v=570" defer></script>
+  <script src="{{ root_path }}/static/stock-finance.js?v=570" defer></script>
+  <link rel="stylesheet" href="{{ hs_base_path }}/static/workspace.css?v=5340">
+  <script src="{{ hs_base_path }}/static/app.js?v=5340" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/trade-analysis.css?v=5100">
+  <script src="{{ root_path }}/static/trade-flow.js?v=5100" defer></script>
+  <script src="{{ root_path }}/static/trade-statistics.js?v=5100" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/trade-discovery.css?v=5180">
+  <script src="{{ root_path }}/static/trade-discovery.js?v=5180" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/regional-trade.css?v=5210">
+  <script src="{{ root_path }}/static/regional-trade.js?v=5210" defer></script>
+  <script src="{{ root_path }}/static/trade-analysis.js?v=5210" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/china-exports.css?v=5211">
+  <script src="{{ root_path }}/static/china-trade-balance.js?v=5170" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/china-structure-charts.css?v=5190">
+  <script src="{{ root_path }}/static/china-structure-charts.js?v=5190" defer></script>
+  <script src="{{ root_path }}/static/china-partner-detail.js?v=5190" defer></script>
+  <link rel="stylesheet" href="{{ root_path }}/static/china-period-charts.css?v=5200">
+  <script src="{{ root_path }}/static/china-period-charts.js?v=5200" defer></script>
+  <script src="{{ root_path }}/static/china-exports.js?v=5211" defer></script>
+  <script src="{{ root_path }}/static/console.js?v=5350" defer></script>
+</head>
+<body data-root-path="{{ root_path }}">
+  <aside class="sidebar">
+    <a class="brand" href="#collection" aria-label="TradeView 首页"><span class="brand-mark">T<span></span></span><span>TradeView<small>数据服务控制台</small></span></a>
+    <p class="nav-caption">工作空间</p>
+    <nav aria-label="主导航">
+      <button type="button" class="nav-item active" data-page="collection"><span class="nav-symbol" aria-hidden="true">▥</span>股票行情</button>
+      <button type="button" class="nav-item" data-page="ledger"><span class="nav-symbol">▦</span>数据台账</button>
+      <button type="button" class="nav-item" data-page="overview"><span class="nav-symbol">◫</span>服务概览</button>
+      <button type="button" class="nav-item" data-page="jobs"><span class="nav-symbol">≡</span>任务中心<span id="active-jobs" class="nav-count" hidden></span></button>
+      <button type="button" class="nav-item" data-page="data"><span class="nav-symbol">▤</span>数据浏览</button>
+      <button type="button" class="nav-item" data-page="comtrade"><span class="nav-symbol">⇄</span>全球贸易采集</button>
+      <a class="nav-item" href="{{ root_path }}/customs/"><span class="nav-symbol" aria-hidden="true">▤</span>中国海关原表</a>
+      <a class="nav-item" href="{{ root_path }}/gta/"><span class="nav-symbol" aria-hidden="true">◷</span>贸易政策 · GTA</a>
+      <a class="nav-item" href="{{ root_path }}/tariffs/"><span class="nav-symbol" aria-hidden="true">％</span>关税历史</a>
+      <a class="nav-item" href="{{ root_path }}/input-output/"><span class="nav-symbol" aria-hidden="true">▦</span>投入产出表</a>
+      <a class="nav-item" href="{{ root_path }}/trade-needs/"><span class="nav-symbol" aria-hidden="true">≡</span>贸易观测需求</a>
+      <button type="button" class="nav-item" data-page="hs-catalog"><span class="nav-symbol" aria-hidden="true">⌕</span>HS 目录与商品归类</button>
+      <button type="button" class="nav-item" data-page="commodities"><span class="nav-symbol">◇</span>商品观察</button>
+      <button type="button" class="nav-item" data-page="settings"><span class="nav-symbol">⚙</span>配置与诊断</button>
+    </nav>
+    <div class="sidebar-foot"><span class="status-dot" id="sidebar-dot"></span><span id="sidebar-status">正在连接服务</span><small id="server-version">服务端控制台</small></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar"><div><span class="topbar-label">管理控制台</span><span class="crumb">/</span><span id="current-page-name">股票行情</span></div><div class="topbar-actions"><span class="origin-label" id="origin-label"></span><button type="button" class="button quiet small" id="connection-button">连接设置</button><a class="button quiet small" href="/docs" target="_blank" rel="noopener">API 文档 ↗</a></div></header>
+    <main id="main-content">
+      <div class="page-heading"><div><p class="eyebrow">TRADEVIEW SERVER</p><h1 id="page-title">股票行情</h1><p id="page-description">同步沪深北 A 股日线，查看本地行情。</p></div><div class="heading-actions"><span id="updated-at" class="muted small-text"></span><button type="button" class="button secondary" id="refresh-button">↻ 刷新</button></div></div>
+      <div id="global-error" class="notice danger" role="alert" hidden></div>
+
+      <section id="page-ledger" class="page-panel" aria-label="数据台账" hidden>
+        <div class="notice subtle ledger-principle"><b>先看采集证据，再判断完整性。</b> 有记录、采集成功、范围已确认是不同状态。起止日期只说明本地观察范围；休市、空返回、未确认和失败分别列出。</div>
+        <article class="card"><div class="card-heading"><div><h2>标准层已观察数据</h2><p>标准数据的实际行数与观察起止日期；需要逐日台账才能判断缺口。</p></div><button type="button" class="text-button" data-go="collection">增量采集 →</button></div><div class="table-scroll"><table><thead><tr><th>数据集</th><th>本地记录数</th><th>观察起始日</th><th>观察截止日</th><th>最早采集记录</th><th>分区证据</th><th>最近请求结果</th><th></th></tr></thead><tbody id="ledger-datasets"></tbody></table></div></article>
+        <article class="card"><div class="card-heading"><div><h2>逐日覆盖与缺口</h2><p>按请求范围核对已确认分区、失败、空返回和未确认项。</p></div><span id="coverage-count" class="chip neutral">等待查询</span></div>
+          <form id="coverage-form" class="ledger-filters"><label>数据集<select id="coverage-dataset"></select></label><label>股票代码<input id="coverage-symbol" placeholder="空＝全市场范围"></label><label>开始日期<input type="date" id="coverage-start" required></label><label>结束日期<input type="date" id="coverage-end" required></label><button type="submit" class="button primary">核对台账</button></form>
+          <div class="range-comparison"><div><small>本次请求范围</small><strong id="coverage-requested">尚未查询</strong></div><div><small>本地实际观察范围</small><strong id="coverage-observed">尚未查询</strong></div></div>
+          <div id="coverage-warning" class="notice subtle ledger-inset" hidden></div><p class="help ledger-inset">以下统计覆盖整个请求范围；状态筛选仅改变下方列表与分页，不改变范围统计。</p><div id="coverage-summary" class="ledger-metrics" aria-live="polite"></div>
+          <div class="coverage-legend"><span class="ledger-dot verified"></span>已确认 <span class="ledger-dot failed"></span>失败 <span class="ledger-dot empty"></span>空返回 <span class="ledger-dot unknown"></span>未确认 <span class="ledger-dot closed"></span>休市<span class="legend-note">空返回不等于应有数据缺失，单股票记录不代表全市场完整。</span></div>
+          <div id="coverage-calendar" class="coverage-strip" aria-label="当前页的逐日采集状态"></div>
+          <div class="ledger-table-actions"><label class="inline-filter">全范围筛选<select id="coverage-filter"><option value="">全部状态</option><option value="failed">失败</option><option value="unknown">未确认 / 待采集</option><option value="empty">空返回</option><option value="verified">已确认</option><option value="pending">待采集</option><option value="closed">休市</option></select></label><button type="button" class="button secondary small" id="coverage-to-plan">预览此范围的增量计划</button></div>
+          <div class="table-scroll"><table><thead><tr><th>日期 / 范围</th><th>状态</th><th>行数</th><th>来源</th><th>最近请求 / 最近成功</th><th>原因与错误</th><th></th></tr></thead><tbody id="coverage-table"></tbody></table></div><div class="table-footer pagination"><span id="coverage-page-label">尚未查询</span><div><button type="button" class="button secondary small" id="coverage-prev" disabled>上一页</button><button type="button" class="button secondary small" id="coverage-next" disabled>下一页</button></div></div>
+        </article>
+        <article class="card"><div class="card-heading"><div><h2>旧目录真实盘点</h2><p>盘点旧文件、来源和时间范围；先保存盘点，再复用可确认的数据。</p></div><button type="button" class="button secondary small" id="legacy-scan">扫描本地目录</button></div><div class="legacy-context"><p id="legacy-path" class="mono">正在读取服务端数据目录…</p><p id="legacy-scan-info" class="muted">尚未读取盘点结果</p><div id="legacy-summary"></div><div id="legacy-warnings" class="notice subtle" hidden></div></div><div class="table-scroll"><table><thead><tr><th>模块 / 数据集</th><th>文件 / 记录</th><th>观察起止</th><th>格式与可复用性</th><th>说明</th><th></th></tr></thead><tbody id="legacy-inventory-table"></tbody></table></div>
+
+          <details id="legacy-module-details" class="legacy-module-details"><summary>模块与数据库盘点（knowledge / observe / research 等）</summary><p class="help">模块文件数与数据库表行数分别展示。同一数据可能同时存在于原始文件和数据库中，不相加，也不由行数推断覆盖完整。</p><div class="table-scroll"><table><thead><tr><th>原模块</th><th>目录状态</th><th>文件数</th><th>文件大小</th><th>无法读取文件</th></tr></thead><tbody id="legacy-module-table"></tbody></table></div><div id="legacy-database-errors" class="database-error-list" role="status"></div><div id="legacy-database-list" class="legacy-database-list"></div></details>
+          <div class="legacy-files-toolbar"><button type="button" class="text-button" id="legacy-show-failures">查看全部失败文件 →</button><span class="help">文件明细按盘点 / 复用批次分别查询，失败不会被摘要数量上限隐藏。</span></div>
+          <section id="legacy-file-panel" class="ledger-detail-panel" aria-label="旧数据文件明细" hidden><div class="card-heading"><div><h3>文件明细与失败原因</h3><p id="legacy-file-run">等待查询批次</p></div></div><form id="legacy-file-form" class="detail-filters"><label>记录类型<select id="legacy-file-operation"><option value="scan">目录盘点</option><option value="adopt">数据复用</option></select></label><label>数据集<select id="legacy-file-dataset"><option value="">全部数据集</option></select></label><label>结果<select id="legacy-file-status"><option value="failed">失败文件</option><option value="">全部结果</option></select></label><button type="submit" class="button secondary small">查询明细</button></form><div class="table-scroll"><table><thead><tr><th>文件路径</th><th>数据集</th><th>状态</th><th>记录数 / 观察范围</th><th>最近处理</th><th>错误</th></tr></thead><tbody id="legacy-file-table"></tbody></table></div><div class="table-footer pagination"><span id="legacy-file-page">尚未查询</span><div><button type="button" class="button secondary small" id="legacy-file-prev" disabled>上一页</button><button type="button" class="button secondary small" id="legacy-file-next" disabled>下一页</button></div></div></section>
+          <div class="legacy-adoption"><label>旧日线识别方式<select id="legacy-policy"><option value="verified_only">仅复用已有明确来源和单位的数据（默认）</option><option value="v4_tushare_native">我确认：无元信息的日线由原 v4 Tushare 程序下载</option></select><span class="help">选择 v4 方式，表示你确认原文件成交量是手、成交额是千元、价格未复权；仅适用于能核对来源的 Tushare 文件。原文件不会因扫描而改写。</span></label><button type="button" class="button secondary" id="legacy-adopt">复用已识别数据</button></div>
+        </article>
+        <article class="card"><div class="card-heading"><div><h2>财务与公告续采</h2><p>保留原专用数据结构，按股票和公告可用日期规划增量范围。</p></div></div><form id="specialized-form" class="specialized-filters"><label>专用数据集<select id="specialized-dataset"></select></label><label>股票代码<input id="specialized-symbols" placeholder="如 000001,301308（逗号分隔）"></label><label>开始日期<input type="date" id="specialized-start"></label><label>结束日期<input type="date" id="specialized-end"></label><label>修订回看（天）<input type="number" id="specialized-overlap" value="30" min="0" max="366"></label><button type="submit" class="button secondary" id="specialized-plan">预览续采范围</button></form><div id="specialized-result" class="specialized-result"><p class="muted">正在读取支持的专用接口…</p></div><div class="specialized-actions"><button type="button" class="button primary" id="specialized-submit" disabled>执行此续采计划</button></div><section class="ledger-detail-panel" aria-label="专用数据实际采集记录"><div class="card-heading"><div><h3>实际采集与失败记录</h3><p>每只股票的请求范围、结果和错误；计划不作为已采集证据。</p></div></div><form id="specialized-history-form" class="detail-filters"><label>数据集<select id="specialized-history-dataset"><option value="">全部数据集</option></select></label><label>结果<select id="specialized-history-status"><option value="failed">采集失败</option><option value="">全部结果</option><option value="empty">空返回</option><option value="interrupted">已中断</option><option value="success">成功</option></select></label><button type="submit" class="button secondary small">查询记录</button></form><div class="table-scroll"><table><thead><tr><th>数据集 / 股票</th><th>实际请求范围</th><th>结果</th><th>返回行数</th><th>开始 / 结束</th><th>错误原因</th></tr></thead><tbody id="specialized-history-table"></tbody></table></div><div class="table-footer pagination"><span id="specialized-history-page">尚未查询</span><div><button type="button" class="button secondary small" id="specialized-history-prev" disabled>上一页</button><button type="button" class="button secondary small" id="specialized-history-next" disabled>下一页</button></div></div></section></article>
+      </section>
+
+      <section id="page-overview" class="page-panel" aria-label="服务概览" hidden>
+        <div class="metric-grid">
+          <article class="metric-card"><p>服务状态</p><strong id="metric-service">—</strong><span id="metric-service-note">等待服务响应</span></article>
+          <article class="metric-card"><p>已有数据集</p><strong id="metric-datasets">—</strong><span id="metric-catalog-note">已存储 / 已支持</span></article>
+          <article class="metric-card"><p>标准化数据记录</p><strong id="metric-rows">—</strong><span>按数据集统计，不重复计入原始文件</span></article>
+          <article class="metric-card"><p>进行中的任务</p><strong id="metric-active">—</strong><span id="metric-active-note">排队与执行中</span></article>
+        </div>
+        <div class="overview-layout">
+          <article class="card"><div class="card-heading"><div><h2>本地已观察数据</h2><p>起止日期与记录数不等于全范围完整，请到数据台账核对。</p></div><button type="button" class="text-button" data-go="data">浏览数据 →</button></div><div id="coverage-list" class="coverage-list"><p class="empty-state">正在读取数据状态…</p></div></article>
+          <article class="card guide-card"><h2>股票行情</h2><p>自动补采日线，按代码或名称查看本地 K 线。</p><p id="token-readiness">正在读取数据源状态…</p><button type="button" class="button primary" data-go="collection">打开股票行情 →</button></article>
+        </div>
+        <article class="card"><div class="card-heading"><div><h2>最近任务</h2><p>采集和研究任务共用统一的任务中心</p></div><button type="button" class="text-button" data-go="jobs">全部任务 →</button></div><div class="table-scroll"><table><thead><tr><th>任务</th><th>状态</th><th>进度</th><th>创建时间</th><th></th></tr></thead><tbody id="overview-jobs"></tbody></table></div></article>
+      </section>
+
+      <section id="page-collection" class="page-panel" aria-label="股票行情">
+        <article class="card stock-summary" aria-labelledby="stock-local-title">
+          <div class="card-heading stock-heading">
+            <div><h2 id="stock-local-title">基础行情同步</h2><p id="stock-window">正在读取同步范围…</p></div>
+            <div class="stock-sync-actions">
+              <label class="stock-indicator-option"><input id="stock-include-basic" type="checkbox"> 附加每日指标</label>
+              <button class="button primary" id="stock-sync-button" type="button" disabled>同步基础行情</button>
+            </div>
+          </div>
+          <div class="stock-metrics">
+            <div><span>最新入库交易日</span><strong id="stock-latest-date">—</strong></div>
+            <div><span>该日股票数</span><strong id="stock-latest-count">—</strong></div>
+            <div><span>已入库日线条数</span><strong id="stock-total-rows">—</strong></div>
+          </div>
+          <div class="stock-history">
+            <span id="stock-history-note"></span>
+            <details id="stock-recent-days" hidden><summary>最近入库交易日</summary>
+              <table><thead><tr><th>交易日</th><th>入库股票数</th></tr></thead><tbody id="stock-recent-table"></tbody></table>
+            </details>
+          </div>
+          <div class="stock-job" aria-live="polite">
+            <div class="stock-job-line"><span id="stock-job-chip" class="chip neutral">正在读取</span><span id="stock-job-note"></span><button class="text-button" id="stock-job-detail" type="button" hidden>任务明细</button></div>
+            <progress id="stock-progress" aria-label="同步进度" hidden></progress>
+            <p id="stock-job-reason" hidden></p>
+            <p id="stock-stages" class="stock-stage-list" hidden></p>
+            <details id="stock-issues" class="stock-issues" hidden><summary id="stock-issues-label">待补采项目</summary><ul id="stock-issue-list"></ul></details>
+          </div>
+          <p class="stock-inline-error" id="stock-sync-error" role="alert" hidden></p>
+          <p class="stock-config-note" id="stock-config-note" hidden></p>
+        </article>
+        <section id="stock-chart" class="card" aria-label="股票日行情与 K 线"></section>
+        <div id="stock-on-demand"></div>
+        <div id="stock-finance"></div>
+        <details class="stock-advanced" id="stock-advanced"><summary>高级采集 <small>指定日期、其他接口与采集记录</small></summary>
+        <div class="collection-layout"><article class="card"><div class="card-heading"><div><h2>接口目录</h2><p>Tushare 官方接口、主键、单位和采集边界</p></div><span class="chip neutral" id="catalog-count">—</span></div><div class="catalog-toolbar"><label class="search-input"><span>⌕</span><input id="catalog-search" placeholder="搜索接口名称或数据集" aria-label="搜索接口"></label></div><div id="catalog-list" class="catalog-list"></div></article>
+          <article class="card sync-card"><div class="card-heading"><div><span class="section-tag">新建任务</span><h2>采集数据</h2><p>提交后在后台执行，关闭页面不影响任务。</p></div></div><form id="sync-form" class="form-body"><label>采集方式<select id="sync-mode"><option value="incremental">增量续采（默认）</option><option value="single">强制重采所选范围</option><option value="market_core">基础行情工作流</option><option value="market_shortline">行情与短线工作流</option></select></label><label id="sync-field-dataset">数据集<select id="sync-dataset" required></select></label><p id="sync-description" class="help"></p><div id="sync-incremental-options"><label id="sync-universe-field">续采对象<select id="sync-universe"><option value="requested">请求范围（全市场或指定股票）</option><option value="existing_symbols">已有股票逐只续采</option></select><span class="help">复用原 daily 目录后，选择已有股票逐只续采。单股票历史不会被当成全市场完整记录。</span></label><div class="form-row"><label>近期复核（交易日）<input type="number" id="sync-overlap" value="5" min="0" max="250"></label><label>空返回重试间隔（天）<input type="number" id="sync-retry-empty" value="1" min="0" max="366"></label></div><label class="checkbox-label"><input type="checkbox" id="sync-refresh-reference">重新核对参考资料</label></div><div id="sync-field-date"><label>交易日<input type="date" id="sync-date"></label><p class="help">单日采集使用交易日；补历史时改填起止日期。</p></div><div id="sync-field-range" class="form-row"><label>开始日期<input type="date" id="sync-start"></label><label>结束日期<input type="date" id="sync-end"></label></div><label id="sync-field-symbol">股票代码<input id="sync-symbol" placeholder="可选，如 000001.SZ" autocomplete="off"><span class="help">留空时按日采集全市场；多代码请分次提交。</span></label><div class="form-row"><label id="sync-field-exchange">交易所<select id="sync-exchange"><option value="">接口默认</option><option value="SSE">上交所 SSE</option><option value="SZSE">深交所 SZSE</option><option value="BSE">北交所 BSE</option></select></label><label id="sync-field-status">上市状态<select id="sync-list-status"><option value="L">上市 L</option><option value="D">退市 D</option><option value="P">暂停上市 P</option><option value="G">未交易 G</option><option value="UN">未上市 UN</option></select></label></div><div class="notice subtle" id="sync-boundary">原始数据与标准化记录分别保存；保留数据来源和原始计量单位。</div><button type="button" class="button secondary wide" id="sync-plan">先预览增量计划</button><button type="submit" class="button primary wide" id="sync-submit">执行增量采集</button><p id="sync-result" class="form-result" role="status"></p></form></article>
+        </div>
+        <article class="card" id="plan-card" hidden><div class="card-heading"><div><h2>增量计划预览</h2><p id="plan-scope">仅规划，不会访问上游下载数据。执行时会再次核对台账。</p></div></div><div id="plan-summary" class="ledger-metrics"></div><div id="plan-warnings" class="notice subtle ledger-inset" hidden></div><div id="plan-dependencies" class="ledger-inset"></div><div class="table-scroll"><table><thead><tr><th>请求范围</th><th>操作原因</th><th>当前证据</th></tr></thead><tbody id="plan-table"></tbody></table></div></article>
+        <article class="card"><div class="card-heading"><div><h2>采集记录</h2><p>查看每次请求的结果、数据行数与失败信息</p></div><button type="button" class="text-button" id="refresh-manifests">刷新记录</button></div><div class="table-scroll"><table><thead><tr><th>数据集</th><th>结果</th><th>记录数</th><th>开始时间</th><th>说明</th></tr></thead><tbody id="manifest-table"></tbody></table></div></article>
+        </details>
+      </section>
+
+      <section id="page-jobs" class="page-panel" aria-label="任务中心" hidden>
+        <article class="card"><div class="card-heading"><div><h2>后台任务</h2><p>运行进度、步骤明细和失败原因均保留在服务端。</p></div><label class="inline-filter">状态<select id="job-filter"><option value="">全部状态</option><option value="running">执行中</option><option value="queued">排队中</option><option value="success">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option><option value="interrupted">已中断</option><option value="cancelled">已取消</option></select></label></div><div class="table-scroll"><table><thead><tr><th>任务</th><th>状态</th><th>进度</th><th>处理结果</th><th>创建时间</th><th></th></tr></thead><tbody id="jobs-table"></tbody></table></div><div class="table-footer">显示最近 100 个任务；选中任务查看请求参数与逐项结果。部分完成需要查看失败项后补采。</div></article>
+      </section>
+
+      <section id="page-data" class="page-panel" aria-label="数据浏览" hidden>
+        <article class="card"><div class="card-heading"><div><h2>标准化数据</h2><p>只读查询，使用接口目录中定义的原始字段与单位。</p></div><span id="data-count" class="chip neutral">—</span></div><form id="data-form" class="data-filters"><label>数据集<select id="data-dataset"></select></label><label>股票代码<input id="data-symbol" placeholder="如 000001.SZ"></label><label>开始日期<input type="date" id="data-start"></label><label>结束日期<input type="date" id="data-end"></label><button type="submit" class="button primary">查询</button></form><div id="data-units" class="data-units"></div><div class="table-scroll data-table-scroll"><table id="data-table"><thead></thead><tbody></tbody></table><p id="data-empty" class="empty-state">选择数据集并查询。</p></div><div class="table-footer pagination"><span id="data-page-label">每页 50 条</span><div><button type="button" class="button secondary small" id="data-prev" disabled>上一页</button><button type="button" class="button secondary small" id="data-next" disabled>下一页</button></div></div></article>
+        <details class="card news-events-card" id="news-events-card">
+          <summary>查询 News2Douyin 事件</summary>
+          <form id="news-events-form" class="data-filters">
+            <label>起始日期<input id="news-events-start" type="date" required></label>
+            <label>结束日期<input id="news-events-end" type="date" required></label>
+            <label>标题或主题<input id="news-events-query" maxlength="120" placeholder="可选"></label>
+            <button type="submit" class="button primary" id="news-events-submit">查询事件</button>
+          </form>
+          <p class="help news-events-note" id="news-events-status" role="status">按北京时间的最早记录日期查询。</p>
+          <div class="table-scroll" id="news-events-result" hidden>
+            <table>
+              <thead><tr><th>事件</th><th>主题</th><th>最早记录</th><th>已核对进展日</th><th>来源</th></tr></thead>
+              <tbody id="news-events-rows"></tbody>
+            </table>
+          </div>
+        </details>
+        <details class="card news-events-card" id="overseas-card">
+          <summary>海外指标</summary>
+          <form class="data-filters" id="overseas-form">
+            <label>指标 <select id="overseas-series" required></select></label>
+            <label>开始日期 <input type="date" id="overseas-start" required></label>
+            <label>结束日期 <input type="date" id="overseas-end" required></label>
+            <button type="submit" class="button primary">查本地数据</button>
+            <button type="submit" class="button secondary" id="overseas-refresh" disabled>采集缺口</button>
+            <label class="checkbox-label"><input id="overseas-force" type="checkbox"> 重采整个窗口</label>
+          </form>
+          <p class="help news-events-note" id="overseas-status" role="status"></p>
+          <div class="table-scroll" id="overseas-result" hidden>
+            <table>
+              <thead><tr><th>交易日</th><th>收盘或收值</th><th>复权收盘</th><th>成交量</th></tr></thead>
+              <tbody id="overseas-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section id="page-comtrade" class="page-panel" aria-label="全球贸易采集" hidden>
+        <div class="trade-view-switch" role="group" aria-label="全球贸易页面">
+          <button id="ct-show-ledger" type="button" class="button primary" aria-controls="ct-ledger" aria-pressed="true">持续同步</button>
+          <button id="ct-show-observations" type="button" class="button secondary" aria-controls="ct-observations" aria-pressed="false">贸易数据</button>
+          <button id="ct-show-china" type="button" class="button secondary" aria-controls="ct-china" aria-pressed="false">中国进出口总览</button>
+          <button id="ct-show-analysis" type="button" class="button secondary" aria-controls="ct-analysis" aria-pressed="false">贸易分析</button>
+          <a class="button secondary" href="{{ root_path }}/customs/">中国海关原表</a>
+          <a class="button secondary" href="{{ root_path }}/trade-needs/">贸易观测需求</a>
+        </div>
+        <section id="ct-ledger" aria-label="全球持续同步">
+          <article class="card ct-sync-card">
+            <div class="ct-sync-heading">
+              <div>
+                <div class="ct-title-line"><h2>全量同步</h2><span id="ct-phase" class="ct-phase" role="status">正在读取</span></div>
+                <p id="ct-summary" class="ct-note">正在读取采集状态…</p>
+              </div>
+              <button id="ct-sync-toggle" class="button primary" type="button" disabled>开启持续同步</button>
+            </div>
+            <div class="ct-progress-section">
+              <div class="ct-progress-label"><span>数据集采集进度</span><strong id="ct-progress-label">—</strong></div>
+              <progress id="ct-progress" value="0" max="1" aria-label="已采数据集占可用目录的比例"></progress>
+              <dl class="ct-metrics">
+                <div><dt>已采报告国 / 地区</dt><dd id="ct-reporters">—</dd></div>
+                <div><dt>已核对贸易记录</dt><dd id="ct-records">—</dd></div>
+                <div><dt>最新已采月份</dt><dd id="ct-latest">—</dd></div>
+              </dl>
+            </div>
+            <p id="ct-alert" class="ct-alert" role="status" hidden></p>
+            <p id="ct-result" class="ct-alert" role="status" hidden></p>
+          </article>
+
+          <form id="ct-key-form" class="card ct-credential" autocomplete="off">
+            <div><label for="ct-key">Comtrade API Key</label><span id="ct-key-state" class="ct-key-state">正在读取</span></div>
+            <div class="ct-key-controls">
+              <div class="ct-key-field">
+                <input id="ct-key" type="password" maxlength="300" autocomplete="off" autocapitalize="none" spellcheck="false" readonly aria-describedby="ct-key-state">
+                <button type="button" id="ct-key-eye" aria-label="显示密钥" title="显示密钥" aria-pressed="false" disabled>
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ct-eye-slash" d="m3 3 18 18"/></svg>
+                </button>
+              </div>
+              <button id="ct-key-save" type="submit" class="button primary" hidden>保存密钥</button>
+              <button id="ct-key-edit" type="button" class="button secondary" hidden>更换</button>
+            </div>
+            <p id="ct-key-feedback" class="ct-key-feedback" role="status" hidden></p>
+          </form>
+
+          <details id="ct-details" class="card ct-details">
+            <summary>同步详情与采集台账</summary>
+            <section id="ct-live-details" class="ct-live-details" hidden>
+              <p id="ct-order" class="ct-note"></p>
+              <p id="ct-last-loop" class="ct-note"></p>
+              <p id="ct-last-issue" class="ct-note" hidden></p>
+              <h3>最近采集记录</h3>
+              <ol id="ct-activity" class="ct-activity"></ol>
+            </section>
+            <dl class="ct-detail-stats">
+              <div><dt>今日 API 调用 / 预算</dt><dd id="ct-quota">—</dd></div>
+              <div><dt>最早已采月份</dt><dd id="ct-earliest">—</dd></div>
+              <div><dt>最近目录同步</dt><dd id="ct-last-catalog">—</dd></div>
+              <div><dt>下次检查目录</dt><dd id="ct-next-catalog">—</dd></div>
+              <div><dt>等待重试 / 已到期</dt><dd id="ct-retries">—</dd></div>
+              <div><dt>最近重试到期时间</dt><dd id="ct-next-retry">—</dd></div>
+              <div><dt>需处理的任务</dt><dd id="ct-failed">—</dd></div>
+              <div><dt>采集器</dt><dd id="ct-mode">—</dd></div>
+            </dl>
+            <div class="ct-table-tools">
+              <select id="ct-view" aria-label="台账内容"><option value="tasks">采集任务</option><option value="availability">可用目录</option><option value="files">最近 100 个文件</option></select>
+              <div><button id="ct-prev" type="button" class="button secondary small">上一页</button> <span id="ct-page"></span> <button id="ct-next" type="button" class="button secondary small">下一页</button></div>
+            </div>
+            <div class="table-scroll"><table aria-label="采集台账"><thead id="ct-head"></thead><tbody id="ct-rows"></tbody></table></div>
+            <p class="ct-key-feedback" id="ct-table-error" role="status" hidden></p>
+          </details>
+        </section>
+        <article class="card" id="ct-observations" aria-label="贸易数据" hidden>
+          <div class="card-heading">
+            <div><h2>月度贸易明细</h2><p id="ct-observation-source">查询本地已采集的 UN Comtrade 记录。金额为美元，净重为千克。</p></div>
+            <a data-gta-from="ct-obs-code" class="button secondary" href="{{ root_path }}/gta/">查询贸易政策</a>
+            <a data-tariff-from="ct-obs-code" class="button secondary" href="{{ root_path }}/tariffs/">关税历史</a>
+            <a id="trade-hs-builder-link" class="button secondary" href="{{ tradeview_console_path }}#hs-catalog">HS 目录与商品归类</a>
+          </div>
+          <form id="ct-observation-form" class="data-filters trade-observation-filters">
+            <div class="trade-hs-code-field">
+              <label for="ct-obs-code">HS 编码</label>
+              <div class="trade-hs-code-control">
+                <input id="ct-obs-code" maxlength="20" placeholder="可留空">
+                <button id="ct-hs-open" type="button" class="button secondary" aria-controls="ct-hs-panel" aria-expanded="false">浏览 HS 编码</button>
+              </div>
+            </div>
+            <label>HS 分类版本<input id="ct-obs-classification" maxlength="12" placeholder="如 H6"></label>
+            <label>报告国代码<input id="ct-obs-reporter" type="number" min="0" step="1" placeholder="如 156（中国）"></label>
+            <label>伙伴国代码<input id="ct-obs-partner" type="number" min="0" step="1" placeholder="0 为世界合计"></label>
+            <label>贸易流向<input id="ct-obs-flow" list="ct-flow-options" maxlength="8" placeholder="全部流向"></label>
+            <datalist id="ct-flow-options"><option value="X" label="出口"></option><option value="M" label="进口"></option><option value="RX" label="再出口"></option><option value="RM" label="再进口"></option></datalist>
+            <label>开始月份<input id="ct-obs-from" type="month"></label>
+            <label>结束月份<input id="ct-obs-to" type="month"></label>
+            <button type="submit" class="button primary">查询贸易数据</button>
+          </form>
+          <details id="ct-statistics" class="trade-stats">
+            <summary>分组统计</summary>
+            <div class="trade-stats-tools">
+              <label>分组方式<select id="ct-stat-group"><option value="period">按月份</option><option value="reporter">按报告国</option><option value="partner">按伙伴国</option></select></label>
+              <button type="button" class="button secondary" id="ct-stat-run">计算统计</button>
+            </div>
+            <p id="ct-stat-status" role="status" class="data-units">沿用上方的商品与筛选。流向留空取进口，月份留空取该商品和流向最近采到的单月。</p>
+            <section id="ct-stat-results" hidden>
+              <p id="ct-stat-coverage" class="data-units"></p>
+              <div class="table-scroll" tabindex="0" aria-label="分组统计结果"><table><thead><tr>
+                <th id="ct-stat-key">月份</th><th>完整合计（美元）</th><th>已观测小计（美元）</th><th>有值 / 应有报告国月</th><th>状态</th><th>来源文件示例</th>
+              </tr></thead><tbody id="ct-stat-rows"></tbody></table></div>
+              <div class="table-footer pagination"><span id="ct-stat-page" role="status"></span><div>
+                <button id="ct-stat-prev" type="button" class="button secondary small" disabled>上一页</button> <button id="ct-stat-next" type="button" class="button secondary small" disabled>下一页</button>
+              </div></div>
+            </section>
+          </details>
+          <section id="ct-hs-panel" class="trade-hs-panel" aria-labelledby="ct-hs-title" hidden>
+            <div class="card-heading">
+              <div><h3 id="ct-hs-title">HS 编码目录</h3><p id="ct-hs-context"></p></div>
+              <button id="ct-hs-close" type="button" class="text-button">收起目录</button>
+            </div>
+            <form id="ct-hs-form" class="data-filters trade-hs-filters">
+              <label>目录<select id="ct-hs-mode"><option value="reference">标准目录</option><option value="observed">已采到的编码</option></select></label>
+              <label>HS 版本<select id="ct-hs-version"><option value="H6">HS 2022 (H6)</option></select></label>
+              <label>编码前缀或商品名称<input id="ct-hs-query" type="search" maxlength="120" placeholder="如 8501、电动机或 motor"></label>
+              <button type="submit" class="button secondary">搜索目录</button>
+            </form>
+            <p id="ct-hs-status" class="data-units" role="status"></p>
+            <div id="ct-hs-error" class="notice danger ledger-inset" role="alert" hidden></div>
+            <div class="table-scroll trade-hs-scroll">
+              <table aria-label="HS 编码目录">
+                <thead><tr><th scope="col">HS 编码</th><th scope="col">版本</th><th scope="col">商品描述</th><th scope="col">操作</th></tr></thead>
+                <tbody id="ct-hs-rows"></tbody>
+              </table>
+            </div>
+            <div class="table-footer pagination">
+              <span id="ct-hs-page" role="status"></span>
+              <div><button id="ct-hs-prev" type="button" class="button secondary small" disabled>上一页</button><button id="ct-hs-next" type="button" class="button secondary small" disabled>下一页</button></div>
+            </div>
+          </section>
+          <p id="ct-observation-coverage" class="data-units" role="status">HS 编码可留空，直接按国家、月份等条件浏览；也可以查找编码后缩小范围。</p>
+          <div id="ct-observation-error" class="notice danger ledger-inset" role="alert" hidden></div>
+          <div class="table-scroll">
+            <table aria-label="已采集贸易明细">
+              <thead><tr>
+                <th scope="col">月份</th><th scope="col">报告国</th><th scope="col">伙伴国</th><th scope="col">流向</th><th scope="col">HS 商品</th><th scope="col">HS 版本</th>
+                <th scope="col" class="trade-amount">贸易金额（USD）</th><th scope="col" class="trade-amount">净重（kg）</th><th scope="col" class="trade-amount">数量</th><th scope="col">任务 / 文件</th>
+              </tr></thead>
+              <tbody id="ct-observation-rows"></tbody>
+            </table>
+          </div>
+          <div class="table-footer pagination">
+            <span id="ct-observation-page" role="status">尚未查询</span>
+            <div><button id="ct-observation-prev" type="button" class="button secondary small" disabled>上一页</button><button id="ct-observation-next" type="button" class="button secondary small" disabled>下一页</button></div>
+          </div>
+        </article>
+        <section id="ct-china" aria-label="中国进出口总览" hidden>
+          <article class="card ce-card">
+            <header class="ce-head">
+              <div><h2>中国进出口总览</h2><p id="ce-summary" class="help" role="status">读取本地已采数据…</p></div>
+              <div id="ce-modes" class="ce-modes" role="group" aria-label="统计维度">
+                <button id="ce-products" class="button primary" type="button" aria-pressed="true">按商品看</button>
+                <button id="ce-destinations" class="button secondary" type="button" aria-pressed="false">按目的地看</button>
+              </div>
+            </header>
+            <form id="ce-filters" class="ce-filters">
+              <label>贸易流向<select id="ce-direction"><option value="X">出口</option><option value="M">进口</option><option value="B">进出口对照</option></select></label>
+              <label>统计区间<select id="ce-month-count"><option value="1">单月</option><option value="3">近 3 个月</option><option value="6">近 6 个月</option><option value="12">近 12 个月</option></select></label>
+              <label>截至月份<input id="ce-period" type="month"></label>
+              <label>HS 版本<select id="ce-edition"><option value="">自动</option><option>H6</option><option>H5</option><option>H4</option><option>H3</option><option>H2</option><option>H1</option><option>H0</option></select></label>
+              <label id="ce-level-label">商品层级<select id="ce-level"><option value="2">HS 两位章</option><option value="4">HS 四位品目</option><option value="6">HS 六位子目</option></select></label>
+              <label id="ce-code-label" hidden>指定商品<input id="ce-code" inputmode="numeric" pattern="(?:[0-9]{2}){1,3}" maxlength="6" placeholder="留空看所有商品"></label>
+              <button type="submit" class="button secondary">应用筛选</button>
+              <button id="ce-latest" type="button" class="text-button">自动选截至月份</button>
+              <button id="ce-structure-jump" type="button" class="button secondary" hidden>查看商品结构趋势</button>
+            </form>
+            <p id="ce-error" class="notice danger" role="alert" hidden></p>
+            <div id="ce-results" hidden>
+              <details id="ce-month-coverage" class="ce-month-coverage" hidden>
+                <summary>查看逐月覆盖</summary>
+                <ul id="ce-month-coverage-rows"></ul>
+              </details>
+              <nav id="ce-breadcrumb" class="ce-breadcrumb" aria-label="HS 层级"></nav>
+              <div class="ce-grid">
+                <section id="ce-chart-zone" class="ce-chart-zone" aria-labelledby="ce-chart-title">
+                  <h3 id="ce-chart-title">商品占比</h3>
+                  <div id="ce-sankey-options" class="ce-sankey-options" hidden>
+                    <label>伙伴口径<select id="ce-destination-grouping"><option value="country">国家或地区</option><option value="bloc">欧盟、东盟各自合并</option><option value="eu">仅合并欧盟</option><option value="asean">仅合并东盟</option><option value="continent">按大洲</option></select></label>
+                    <label>图中显示<select id="ce-flow-tail"><option value="0">全部逐项</option><option value="5">合并末尾累计 ≤5%</option></select></label>
+                    <label>金额显示<select id="ce-amount-precision"><option value="0">整数亿美元</option><option value="2">两位小数</option></select></label>
+                    <button id="ce-download-png" type="button" class="button secondary" disabled>下载 PNG</button>
+                    <span id="ce-download-status" class="help" role="status"></span>
+                    <button id="ce-jump-table" type="button" class="text-button" hidden>跳到排名表</button>
+                    <button id="ce-jump-matrix" type="button" class="text-button" hidden>查看商品 × 伙伴热力图</button>
+                  </div>
+                  <p id="ce-chart-note" class="help"></p>
+                  <div id="ce-chart"></div>
+                </section>
+                <section id="ce-destination-members" class="ce-member-panel" hidden aria-labelledby="ce-member-title">
+                  <h3 id="ce-member-title"></h3>
+                  <p id="ce-member-note" class="help"></p>
+                  <div class="table-scroll" tabindex="0" aria-label="组成地区"><table class="ce-table"><thead><tr><th>国家或地区</th><th>金额（美元）</th><th>数据来源</th></tr></thead><tbody id="ce-member-rows"></tbody></table></div>
+                </section>
+                <section id="ce-balance" class="ce-ranked" tabindex="-1" aria-labelledby="ce-balance-title" hidden>
+                  <h3 id="ce-balance-title">伙伴贸易差额</h3>
+                  <p class="help">出口额减进口额。逆差向左，顺差向右，按差额大小排列。</p>
+                  <p id="ce-balance-empty" class="help" hidden>所选范围暂无已列伙伴。</p>
+                  <div class="table-scroll ce-balance-table" tabindex="0" aria-label="伙伴贸易差额">
+                    <table class="ce-table"><thead><tr><th scope="col">国家或地区</th><th scope="col">进口（美元）</th><th scope="col">出口（美元）</th><th scope="col">逆差 ← 0 → 顺差</th></tr></thead><tbody id="ce-balance-rows"></tbody></table>
+                  </div>
+                </section>
+                <section class="ce-ranked" id="ce-ranked" tabindex="-1" aria-labelledby="ce-table-title">
+                  <h3 id="ce-table-title">商品排名</h3>
+                  <div class="table-scroll" tabindex="0" aria-label="中国进出口明细"><table class="ce-table"><thead><tr id="ce-headings"></tr></thead><tbody id="ce-rows"></tbody></table></div>
+                  <div class="ce-footer"><span id="ce-pages" role="status"></span><div><button id="ce-prev" type="button" class="button secondary small">上一页</button> <button id="ce-next" type="button" class="button secondary small">下一页</button></div></div>
+                </section>
+              </div>
+            </div>
+          </article>
+          <details class="card cs-panel" id="ce-structure-panel" hidden>
+            <summary>商品结构堆叠面积图</summary>
+            <div class="cs-panel-body">
+              <div class="cs-controls">
+                <label>统计流向<select id="ce-structure-flow"><option value="X">出口</option><option value="M">进口</option></select></label>
+                <label>趋势区间<select id="ce-structure-months"><option value="6">近 6 个月</option><option value="12" selected>近 12 个月</option><option value="24">近 24 个月</option><option value="36">近 36 个月</option></select></label>
+                <label>显示方式<select id="ce-structure-mode"><option value="amount">贸易额</option><option value="share">商品占比</option></select></label>
+              </div>
+              <p id="ce-structure-status" class="help" role="status"></p>
+              <div id="ce-structure-legend" class="cs-legend"></div>
+              <div id="ce-structure-chart" class="cs-chart"></div>
+              <p id="ce-structure-facts" class="help cs-facts" aria-live="polite"></p>
+              <details id="ce-structure-evidence" class="ce-partner-month-detail" hidden>
+                <summary>逐月数据与来源</summary>
+                <div class="table-scroll cs-evidence-table" tabindex="0" aria-label="逐月商品结构数据">
+                  <table class="ce-table"><thead><tr id="ce-structure-columns"></tr></thead><tbody id="ce-structure-rows"></tbody></table>
+                </div>
+              </details>
+            </div>
+          </details>
+          <details class="card td-matrix-panel" id="ce-matrix-panel" hidden>
+            <summary>商品 × 伙伴热力图</summary>
+            <div class="td-matrix-body">
+              <div class="td-matrix-controls">
+                <label>指标<select id="ce-matrix-metric"><option value="trade_usd">贸易额</option><option value="delta_usd">同比增减额</option><option value="balance_usd">贸易差额</option></select></label>
+                <label>每轴最多显示<select id="ce-matrix-size"><option>6</option><option selected>12</option><option>20</option></select></label>
+              </div>
+              <p class="help">按本期已观测进出口总额选商品和伙伴。点一格查看双边商品详情。<span class="td-matrix-swipe">左右滑动查看其余伙伴。</span></p>
+              <p id="ce-matrix-status" class="help" role="status"></p>
+              <div id="ce-matrix-legend" class="td-legend" hidden>
+                <span id="ce-matrix-low"></span><span id="ce-matrix-ramp" class="td-ramp"></span><span id="ce-matrix-high"></span><span id="ce-matrix-middle"></span>
+              </div>
+              <div id="ce-matrix-table" class="table-scroll td-matrix-table" tabindex="0" aria-label="商品和伙伴贸易矩阵" hidden>
+                <table><thead id="ce-matrix-head"></thead><tbody id="ce-matrix-rows"></tbody></table>
+              </div>
+              <p id="ce-matrix-facts" class="help td-matrix-facts" aria-live="polite"></p>
+            </div>
+          </details>
+          <article id="ce-partner-detail" class="card ce-card ce-partner-detail" aria-labelledby="ce-partner-heading" hidden>
+            <header class="ce-head">
+              <div><h2 id="ce-partner-heading"></h2><p id="ce-partner-window" class="help"></p></div>
+              <button id="ce-partner-close" class="button secondary" type="button">返回流向图</button>
+            </header>
+            <p id="ce-partner-status" class="help" role="status"></p>
+            <div id="ce-partner-output" hidden>
+              <section class="ce-partner-section" aria-label="逐月进出口">
+                <div class="ce-head">
+                  <h3>逐月进出口与差额</h3>
+                  <label class="ce-partner-baseline"><input id="ce-partner-baseline" type="checkbox" checked>显示上年同期</label>
+                </div>
+                <p id="ce-partner-coverage" class="help"></p>
+                <div class="ce-partner-plots">
+                  <div><h4 id="ce-partner-lines-title">贸易额</h4><p class="ce-partner-legend"><span class="out">出口</span><span class="in">进口</span><span class="prior">虚线上年同期</span></p><div id="ce-partner-lines" class="ce-partner-plot"></div></div>
+                  <div><h4 id="ce-partner-bars-title">贸易差额</h4><p class="ce-partner-legend"><span class="out">顺差</span><span class="deficit">逆差</span><span class="prior">空心柱为上年同期</span></p><div id="ce-partner-bars" class="ce-partner-plot"></div></div>
+                </div>
+                <details id="ce-partner-month-detail" class="ce-partner-month-detail">
+                  <summary>逐月金额和来源</summary>
+                  <div class="table-scroll" tabindex="0" aria-label="逐月金额和来源">
+                    <table class="ce-table ce-partner-month-table"><thead><tr><th scope="col">月份</th><th scope="col">进口（美元）</th><th scope="col">出口（美元）</th><th scope="col">差额（美元）</th></tr></thead><tbody id="ce-partner-month-rows"></tbody></table>
+                  </div>
+                </details>
+              </section>
+              <section class="ce-partner-section" aria-label="商品结构与差额贡献">
+                <div class="ce-head">
+                  <h3>商品结构</h3>
+                  <div class="ce-modes" role="group" aria-label="商品贸易方向">
+                    <button id="ce-partner-products-exports" class="button primary small" type="button" aria-pressed="true">出口商品</button>
+                    <button id="ce-partner-products-imports" class="button secondary small" type="button" aria-pressed="false">进口商品</button>
+                  </div>
+                </div>
+                <nav id="ce-partner-products-crumb" class="ce-breadcrumb" aria-label="伙伴商品层级"></nav>
+                <p id="ce-partner-product-note" class="help"></p>
+                <div id="ce-partner-treemap" class="ce-partner-treemap" role="group" aria-label="商品结构矩形树图"></div>
+
+                <h3 class="ce-partner-contribution-title">哪些商品改变了差额</h3>
+                <p class="help">按贡献绝对值排序。贡献 = 本期商品差额 − 上年同期商品差额。</p>
+                <p id="ce-partner-contribution-note" class="help"></p>
+                <section class="cs-waterfall-block" aria-labelledby="ce-waterfall-title">
+                  <h4 id="ce-waterfall-title">顺逆差瀑布图</h4>
+                  <p id="ce-waterfall-summary" class="help"></p>
+                  <div id="ce-waterfall" class="cs-chart"></div>
+                  <p id="ce-waterfall-facts" class="help cs-facts" aria-live="polite"></p>
+                </section>
+                <p id="ce-partner-no-products" class="help" hidden>该范围暂无已列商品。</p>
+                <div class="table-scroll ce-partner-contribution-table" tabindex="0" aria-label="商品差额贡献">
+                  <table class="ce-table"><thead><tr><th scope="col">HS 商品</th><th scope="col">同比贡献（美元）</th><th scope="col">本期差额（美元）</th><th scope="col">同期差额（美元）</th><th scope="col">本期进口（美元）</th><th scope="col">本期出口（美元）</th></tr></thead><tbody id="ce-partner-contribution-rows"></tbody></table>
+                </div>
+              </section>
+            </div>
+          </article>
+          <article id="ce-detail" class="card ce-card" hidden>
+            <header class="ce-head">
+              <div><h2 id="ce-trend-title">月度出口趋势</h2><p id="ce-trend-scope" class="help"></p></div>
+              <div id="ce-product-actions" class="ce-modes" hidden>
+                <button id="ce-go-destinations" type="button" class="button secondary">看该商品出口去向</button>
+                <button id="ce-go-markets" type="button" class="button primary">查看全球进口市场</button>
+              </div>
+            </header>
+            <div class="ce-options">
+              <label>区间<select id="ce-trend-months"><option>6</option><option selected>12</option><option>24</option><option>36</option></select> 个月</label>
+              <label>指标<select id="ce-trend-measure"><option value="value_usd">出口额</option><option value="share_pct">出口占比</option></select></label>
+            </div>
+            <p id="ce-trend-status" role="status" class="help"></p>
+            <div id="ce-trend-chart"></div>
+            <details id="ce-trend-evidence"><summary>逐月金额与来源</summary><div class="table-scroll"><table class="ce-table"><thead><tr><th>月份</th><th>核验金额（美元）</th><th>已观测金额（美元）</th><th>占比</th><th>来源</th></tr></thead><tbody id="ce-trend-rows"></tbody></table></div></details>
+            <details class="cp-panel" id="ce-concentration" hidden>
+              <summary>贸易伙伴集中度趋势</summary>
+              <div class="cp-body">
+                <p id="ce-concentration-status" class="help" role="status"></p>
+                <p class="cp-legend"><span class="cp-top3">前 3 大伙伴</span><span class="cp-top5">前 5 大伙伴</span><span class="cp-bound">空心点表示已列伙伴的占比下限</span></p>
+                <div class="cp-concentration-chart" id="ce-concentration-chart"></div>
+                <div id="ce-concentration-ranking" hidden>
+                  <h4 id="ce-concentration-title"></h4>
+                  <p id="ce-concentration-facts" class="help cp-facts" aria-live="polite"></p>
+                  <div class="table-scroll" tabindex="0" aria-label="所选月份伙伴排名">
+                    <table class="ce-table"><thead><tr><th scope="col">排名</th><th scope="col">已列贸易伙伴</th><th scope="col">金额（美元）</th><th scope="col">全球占比</th><th scope="col">来源</th></tr></thead><tbody id="ce-concentration-rows"></tbody></table>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details class="cp-panel" id="ce-seasonality" hidden>
+              <summary>季节性热力图</summary>
+              <div class="cp-body">
+                <div class="cs-controls">
+                  <label>年份范围<select id="ce-seasonality-years"><option value="2">最近 2 个年份</option><option value="3" selected>最近 3 个年份</option><option value="5">最近 5 个年份</option></select></label>
+                  <label>指标<select id="ce-seasonality-metric"><option value="value_usd">贸易额</option><option value="yoy_pct">同比</option></select></label>
+                </div>
+                <p id="ce-seasonality-status" class="help" role="status"></p>
+                <div id="ce-seasonality-legend" class="cp-legend" hidden></div>
+                <div id="ce-seasonality-chart" class="table-scroll cp-heat-scroll" tabindex="0" aria-label="年份和月份贸易热力图" hidden>
+                  <table class="cp-heat"><thead><tr id="ce-seasonality-head"></tr></thead><tbody id="ce-seasonality-rows"></tbody></table>
+                </div>
+                <p id="ce-seasonality-facts" class="help cp-facts" aria-live="polite"></p>
+              </div>
+            </details>
+          </article>
+        </section>
+        <section id="ct-analysis" aria-label="贸易分析" hidden>
+          <details class="card rt-panel" id="ta-regional">
+            <summary>区域贸易弦图</summary>
+            <form id="rt-form">
+              <fieldset class="rt-regions">
+                <legend>比较区域</legend>
+                <label><input name="rt-region" type="checkbox" value="china" checked>中国</label>
+                <label><input name="rt-region" type="checkbox" value="us" checked>美国</label>
+                <label><input name="rt-region" type="checkbox" value="eu" checked>欧盟</label>
+                <label><input name="rt-region" type="checkbox" value="asean" checked>东盟</label>
+                <label><input name="rt-region" type="checkbox" value="japan">日本</label>
+                <label><input name="rt-region" type="checkbox" value="korea">韩国</label>
+                <label><input name="rt-region" type="checkbox" value="india">印度</label>
+                <label><input name="rt-region" type="checkbox" value="australia">澳大利亚</label>
+              </fieldset>
+              <div class="rt-options">
+                <label>商品编码<input id="rt-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{2}([0-9]{2}){0,2}" placeholder="全部商品"></label>
+                <label>HS 版本<select id="rt-edition"><option>H6</option><option>H5</option><option>H4</option><option>H3</option><option>H2</option><option>H1</option><option>H0</option></select></label>
+                <label>累计区间<select id="rt-months"><option value="1">单月</option><option value="3">近 3 个月</option><option value="6">近 6 个月</option><option value="12">近 12 个月</option></select></label>
+                <label>截至月 <small>自动</small><input id="rt-end" type="month"></label>
+                <button type="submit" class="button primary">更新弦图</button>
+              </div>
+            </form>
+            <p class="help" id="rt-status" role="status"></p>
+            <div id="rt-result" hidden>
+              <div class="rt-layout">
+                <div>
+                  <div id="rt-chart" class="rt-chart"></div>
+                  <p id="rt-hover" class="help"></p>
+                </div>
+                <section class="rt-coverage" aria-labelledby="rt-coverage-title">
+                  <h3 id="rt-coverage-title">采集覆盖</h3>
+                  <p class="help">按出口方申报统计。箭头指向目的地，弦宽表示金额。虚边表示仅覆盖部分伙伴或月份。</p>
+                  <ul id="rt-coverage"></ul>
+                </section>
+              </div>
+              <h3>区域间贸易明细</h3>
+              <div class="table-scroll" tabindex="0" aria-label="区域间贸易明细">
+                <table class="ta-numbers"><thead><tr><th scope="col">出口方 → 目的地</th><th scope="col">已观测金额（美元）</th><th scope="col">双边月份覆盖</th><th scope="col">核验状态</th></tr></thead><tbody id="rt-table"></tbody></table>
+              </div>
+              <section id="rt-detail" class="rt-detail" hidden>
+                <h3 id="rt-detail-title"></h3>
+                <p id="rt-detail-status" class="help" role="status"></p>
+                <div id="rt-detail-months"></div>
+              </section>
+            </div>
+          </details>
+          <article class="card ta-search">
+            <h2>产品市场分析</h2>
+            <form id="ta-form" class="ta-toolbar">
+              <label>商品编码<input id="ta-code" type="text" inputmode="numeric" required maxlength="6" pattern="[0-9]{2}([0-9]{2}){0,2}" placeholder="如 850152"></label>
+              <button id="ta-browse" class="button secondary" type="button" aria-controls="ta-picker" aria-expanded="false">浏览已采商品</button>
+              <label>HS 版本<select id="ta-version"><option value="H6">H6 · 2022</option><option value="H5">H5 · 2017</option><option value="H4">H4 · 2012</option><option value="H3">H3 · 2007</option><option value="H2">H2 · 2002</option><option value="H1">H1 · 1996</option><option value="H0">H0 · 1988/92</option></select></label>
+              <label>比较期<select id="ta-months"><option value="12">近 12 个月</option><option value="6">近 6 个月</option><option value="3">近 3 个月</option><option value="1">单月</option></select></label>
+              <label>截至月份 <small>自动</small><input id="ta-end" type="month"></label>
+              <button class="button primary" type="submit">分析市场</button>
+              <a data-gta-from="ta-code" class="button secondary" href="{{ root_path }}/gta/">查询贸易政策</a>
+            <a data-tariff-from="ta-code" class="button secondary" href="{{ root_path }}/tariffs/">关税历史</a>
+            </form>
+            <section id="ta-picker" class="ta-picker" aria-label="选择本地已采商品" hidden>
+              <form id="ta-picker-form" class="ta-picker-tools"><label>已采编码或商品名称<input id="ta-keyword" type="search" maxlength="120" placeholder="如 电机、motor 或 8501"></label><button class="button secondary" type="submit">查找</button><a id="ta-hs-link" href="{{ tradeview_console_path }}#hs-catalog">打开完整 HS 目录</a></form>
+              <div id="ta-choices"></div>
+              <div class="ta-footer"><span id="ta-picker-status" role="status"></span><div><button id="ta-picker-prev" class="button small secondary" type="button">上一页</button> <button id="ta-picker-next" class="button small secondary" type="button">下一页</button></div></div>
+            </section>
+            <p id="ta-prompt" class="help">输入商品编码，或从本地已采商品中选择。系统按各进口国申报的数据比较市场。</p>
+          </article>
+          <p id="ta-error" class="notice danger" role="alert" hidden></p>
+          <article id="ta-ranking" class="card ta-card" hidden>
+            <div class="ta-heading"><div><h2>进口市场对比</h2><p id="ta-caption" class="help"></p></div>
+              <div class="ta-options"><label>降序排列<select id="ta-sort"><option value="delta_usd">进口净增额</option><option value="current_usd">本期进口额</option><option value="growth_pct">进口同比</option><option value="share_change_pp">基准来源份额变化</option></select></label>
+              <label class="ta-check"><input type="checkbox" id="ta-comparable">只看可比市场</label></div>
+            </div>
+            <p id="ta-coverage" role="status" class="ta-coverage"></p>
+            <section id="ta-scatter-section" class="td-scatter-section" aria-labelledby="ta-scatter-heading" hidden>
+              <h3 id="ta-scatter-heading">市场机会散点图</h3>
+              <div class="td-legend">
+                <span id="ta-scatter-legend-title">中国供应份额</span><span>0%</span><span class="td-ramp td-ramp-share"></span><span>100%</span><span class="td-open-dot"></span><span>份额待核验</span>
+              </div>
+              <div id="ta-scatter" class="td-scatter"></div>
+              <p id="ta-scatter-facts" class="help td-scatter-facts" aria-live="polite"></p>
+            </section>
+            <div class="table-scroll" tabindex="0" aria-label="进口市场排名"><table class="ta-numbers"><thead><tr><th>进口市场</th><th>本期进口额（美元）</th><th>净增额（美元）</th><th>同比</th><th id="ta-share-name">中国份额</th><th>份额变化</th><th>可用月份<br>本期 / 基期</th><th>最近有数月份</th></tr></thead><tbody id="ta-market-rows"></tbody></table></div>
+            <div class="ta-footer"><span id="ta-page" role="status"></span><div><button type="button" id="ta-prev" class="button small secondary">上一页</button> <button type="button" id="ta-next" class="button small secondary">下一页</button></div></div>
+          </article>
+          <article id="ta-detail" class="card ta-card" hidden>
+            <div class="ta-heading"><div><h2 id="ta-market-title">市场详情</h2><p id="ta-market-meta" class="help"></p></div><button id="ta-market-data" type="button" class="button secondary">查看进口明细</button></div>
+            <p id="ta-detail-status" role="status" class="help"></p>
+            <div id="ta-detail-body" hidden>
+              <section><h3>月度进口趋势</h3><div id="ta-trend"></div></section>
+              <section><h3 id="ta-effects-title">基准供应来源的增长分解</h3><dl id="ta-effects" class="ta-effects"></dl><p id="ta-effects-note" class="help"></p></section>
+              <section><div class="ta-heading"><div><h3>供应来源与流向</h3><p id="ta-flow-caption" class="help"></p></div>
+                <label>对比本页另一进口市场<select id="ta-compare"><option value="">仅当前市场</option></select></label></div>
+                <p id="ta-flow-status" class="help" role="status"></p><div id="ta-flow"></div>
+                <div class="table-scroll" tabindex="0" aria-label="供应来源"><table class="ta-numbers"><thead><tr><th>供应来源</th><th>进口额（美元）</th><th>份额</th><th>净增额（美元）</th><th>份额变化</th></tr></thead><tbody id="ta-supplier-rows"></tbody></table></div>
+              </section>
+              <details id="ta-evidence"><summary>逐月明细与来源</summary><p class="help">文件编号对应统计采用的来源。点月份可查看该报告方的商品明细，包括已采到的运输方式等分项。</p><div class="table-scroll" tabindex="0" aria-label="月度证据"><table class="ta-numbers"><thead><tr><th>月份</th><th>世界进口额（美元）</th><th>基准来源进口额（美元）</th><th>份额</th><th>可用状态</th><th>来源文件</th></tr></thead><tbody id="ta-month-rows"></tbody></table></div></details>
+            </div>
+          </article>
+        </section>
+      </section>
+      <section id="page-hs-catalog" class="page-panel" aria-label="HS 目录与商品归类" hidden>
+        {% include "workspace.html" %}
+      </section>
+      <section id="page-commodities" class="page-panel" aria-label="商品观察" hidden>
+        <article class="card">
+          <div class="card-heading"><h2>PriceDB 序列目录</h2><a href="/pricedb/sources">管理本地价格源</a><a href="/pricedb/query">多序列价格查询</a><span id="commodity-events"></span></div>
+          <form id="commodity-catalog-form" class="data-filters commodity-catalog">
+            <label>商品 ID<input id="commodity-product" value="copper" maxlength="64" pattern="[a-z0-9][a-z0-9_\-]{0,63}" title="使用小写字母、数字、连字符或下划线" placeholder="留空查全部商品" list="commodity-products"></label>
+            <datalist id="commodity-products"><option value="copper">铜</option></datalist>
+            <label>序列关键词<input id="commodity-query" maxlength="120" placeholder="名称或代码"></label>
+            <button type="submit" class="button secondary">筛选目录</button>
+          </form>
+          <p id="commodity-catalog-status" class="data-units" role="status"></p>
+        </article>
+        <article class="card" id="commodity-quotes" hidden>
+          <div class="card-heading"><h2>原始观测值</h2><span class="chip neutral">最新修订值</span></div>
+          <form id="commodity-observations-form" class="data-filters commodity-window">
+            <label>序列<select id="commodity-series" required></select></label>
+            <label>开始日期<input id="commodity-start" type="date" required></label>
+            <label>结束日期<input id="commodity-end" type="date" required></label>
+            <button type="submit" class="button primary">查询观测</button>
+          </form>
+          <p id="commodity-meta" class="data-units"></p>
+          <p id="commodity-status" class="data-units" role="status"></p>
+          <div id="commodity-table" class="table-scroll data-table-scroll" hidden>
+            <table><thead><tr><th>统计期</th><th>原始值</th></tr></thead><tbody id="commodity-rows"></tbody></table>
+          </div>
+        </article>
+      </section>
+
+      <section id="page-settings" class="page-panel" aria-label="配置与诊断" hidden>
+        <div class="overview-layout"><article class="card"><div class="card-heading"><div><h2>服务诊断</h2><p>检查任务执行器和数据源配置。</p></div><button type="button" class="text-button" id="diagnose-button">重新检查</button></div><dl id="diagnostics" class="key-values"></dl></article><article class="card"><div class="card-heading"><div><h2>存储位置</h2><p>数据目录由服务端配置统一管理。</p></div></div><dl id="storage-values" class="key-values"></dl></article></div>
+        <article class="card"><div class="card-heading"><div><h2>连接与配置说明</h2><p>浏览器连接当前服务；采集凭据由服务端管理。</p></div></div><div class="settings-content"><p>配置文件中的数据目录、采集频率与重试参数由服务端加载。修改配置后重启服务生效。</p><p>Tushare 凭据通过服务端环境变量 <code>TUSHARE_TOKEN</code> 设置。本页面只显示配置状态，不读取或回显凭据。</p><p>如果服务端启用了 API key，可在右上角“连接设置”输入。API key 仅保存在当前浏览器标签页的会话中。</p><label for="agent-mcp-url">Agent 连接地址 · MCP Streamable HTTP</label><input id="agent-mcp-url" readonly class="mono" style="width:100%;max-width:640px" aria-describedby="agent-mcp-auth"><p id="agent-mcp-auth">启用服务访问密钥时，使用 X-API-Key 或 Authorization: Bearer 请求头连接。</p><div class="settings-links"><a href="/docs" target="_blank" rel="noopener">交互式 API 文档 ↗</a><a href="/openapi.json" target="_blank" rel="noopener">OpenAPI 定义 ↗</a><a href="https://tushare.pro/document/2" target="_blank" rel="noopener">Tushare 官方文档 ↗</a></div></div></article>
+      </section>
+      <footer class="page-foot">TradeView 数据服务<span>采集有记录 · 数据可追溯 · 研究可复现</span></footer>
+    </main>
+  </div>
+
+  <dialog id="connection-dialog"><form method="dialog"><div class="dialog-heading"><div><h2>连接设置</h2><p>当前服务：<span id="connection-origin"></span></p></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div class="dialog-body"><label>API key（可选）<input type="password" id="api-key-input" autocomplete="off" placeholder="服务端启用认证时填写"></label><p class="help">仅保存在当前标签页会话，不写入服务器配置。清空后保存可移除。</p></div><div class="dialog-actions"><button class="button secondary" value="cancel">取消</button><button type="button" class="button primary" id="save-connection">保存并连接</button></div></form></dialog>
+  <dialog id="job-dialog" class="job-dialog"><div class="dialog-heading"><div><span class="section-tag">任务详情</span><h2 id="job-dialog-title">后台任务</h2><p id="job-dialog-id" class="mono"></p></div><button type="button" class="icon-button" id="close-job" aria-label="关闭任务详情">×</button></div><div class="dialog-body"><div id="job-detail-error" class="notice danger" hidden></div><div id="job-detail-summary"></div><div class="job-detail-actions"><button type="button" class="button secondary small" id="refresh-job-detail">刷新详情</button><button type="button" class="button danger-button small" id="cancel-job" hidden>取消排队任务</button></div><h3>步骤与失败项</h3><div class="table-scroll"><table><thead><tr><th>项目</th><th>状态</th><th>记录数</th><th>说明</th></tr></thead><tbody id="job-items"></tbody></table></div><details><summary>请求参数</summary><pre id="job-payload"></pre></details><details><summary>执行结果</summary><pre id="job-result"></pre></details><details id="job-error-details"><summary>错误信息</summary><pre id="job-error"></pre></details></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

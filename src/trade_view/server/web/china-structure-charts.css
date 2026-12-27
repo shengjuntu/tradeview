@@ -1,0 +1,31 @@
+.cs-panel { min-width: 0; margin-top: 1rem; padding: 1rem 1.15rem; scroll-margin-top: 1rem; }
+.cs-panel > summary { font-size: 1rem; font-weight: 650; color: #21444c; cursor: pointer; }
+.cs-panel-body { display: grid; min-width: 0; gap: .52rem; padding-top: .7rem; }
+.cs-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.cs-controls select { width: auto; min-width: 6.3rem; }
+.cs-legend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; margin-block: .25rem; color: #3c555e; font-size: .8rem; }
+.cs-legend span { display: inline-flex; align-items: center; gap: .25rem; }
+.cs-legend i { width: .7rem; height: .7rem; flex-shrink: 0; border-radius: 2px; }
+.cs-chart { min-width: 0; border-radius: 8px; background: #f7fafb; }
+.cs-legend:empty, .cs-facts:empty { display: none; }
+.cs-chart svg { width: 100%; display: block; }
+.cs-chart svg text { font-family: inherit; font-variant-numeric: tabular-nums; }
+.cs-tick { fill: #49636d; font-size: 11px; }
+.cs-grid { stroke: #dae6e8; }
+.cs-axis-zero { stroke: #7a959f; stroke-width: 1.35; }
+.cs-connector { stroke: #8ba0a8; stroke-dasharray: 3 2; }
+.cs-step-link, .cs-month { cursor: pointer; }
+.cs-step-link:focus-visible, .cs-month:focus-visible { outline: none; stroke: #243e4c; stroke-width: 2; }
+.cs-month-marker { stroke: #263f4d; stroke-opacity: .7; pointer-events: none; }
+.cs-area-band { stroke: #f6fafb; stroke-width: .85; }
+.cs-facts { min-height: 1.6rem; overflow-wrap: anywhere; }
+.cs-waterfall-block { margin: .55rem 0 .85rem; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; }
+.cs-waterfall-block h4 { margin: 0; color: #213d49; }
+.cs-evidence-table { max-height: 27rem; overflow: auto; }
+.cs-evidence-table table { min-width: 37rem; }
+.cs-evidence-table thead { position: sticky; top: 0; }
+.cs-evidence-table small { display: block; color: #526774; }
+@media (max-width: 530px) {
+  .cs-panel { padding: .8rem; }
+  .cs-step-label { font-size: 9px; }
+}

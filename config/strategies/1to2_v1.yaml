@@ -1,0 +1,39 @@
+name: 1to2_v1
+description: 首板晋级二板候选策略：四维闭环规则评分版
+
+filters:
+  exclude_long_bear: true
+  exclude_audit_risk: false
+  min_fundamental_score: null
+  min_float_mv: null
+  max_float_mv: null
+  max_open_times: 3
+  min_seal_amount: null
+  min_turnover_rate: null
+  max_turnover_rate: 45
+  min_sector_limit_count: null
+
+score_weights:
+  trend: 0.25
+  capital: 0.30
+  sector: 0.30
+  fundamental: 0.15
+
+thresholds:
+  candidate: 65
+  strong: 80
+  weak: 50
+
+execution:
+  entry_mode: next_open
+  exit_mode: next_close
+  fee_rate: 0.0005
+  slippage_rate: 0.001
+
+optimization:
+  sort_by: total_return_pct
+  top_n: 20
+  grid:
+    thresholds.candidate: [55, 60, 65, 70, 75, 80]
+    filters.max_open_times: [1, 2, 3, null]
+    score_weights.sector: [0.25, 0.30, 0.35]

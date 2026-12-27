@@ -1,0 +1,7 @@
+include README.md LICENSE MANIFEST.in
+include *.bat *.sh *.py
+recursive-include config *.yaml
+recursive-include docs *.md *.json *.txt *.yaml
+recursive-include examples *.csv *.md *.xlsx *.yaml *.zip
+recursive-include scripts *.py
+recursive-include tests *.py *.js

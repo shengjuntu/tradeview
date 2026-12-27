@@ -1,0 +1,31 @@
+{
+  "server_version": "5.21.1",
+  "python": "3.12.16",
+  "packages": {
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "duckdb": "2.0.1",
+    "pyarrow": "26.0.1",
+    "fastapi": "0.141.1",
+    "pydantic": "2.13.4",
+    "requests": "2.34.2",
+    "pytest": "9.2.0",
+    "httpx": "0.28.1",
+    "mcp": "1.29.0",
+    "SQLAlchemy": "2.1.10",
+    "pandas-market-calendars": "5.7.0"
+  },
+  "tests_passed": 465,
+  "tests_skipped": 0,
+  "warnings": 2,
+  "suite": "python -m pytest -q",
+  "official_mcp_client_tested": true,
+  "browser_ui_tested": true,
+  "tested_browser_viewports": [
+    "desktop",
+    "390px mobile"
+  ],
+  "live_tushare_tested": false,
+  "live_un_comtrade_tested": false,
+  "deployed_server_tested": false
+}

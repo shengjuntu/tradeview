@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投入产出表 · TradeView</title><link rel="stylesheet" href="{{ root_path }}/static/input-output.css">
+<script src="{{ root_path }}/static/input-output.js" defer></script></head>
+<body data-root="{{ root_path }}"><main><header><a href="{{ root_path }}/console">← TradeView</a>
+<details id="auth"><summary>访问密钥</summary><form id="authForm"><input type="password" autocomplete="off" aria-label="TradeView API 密钥" id="key"><button>应用</button></form></details></header>
+<h1>投入产出表</h1><nav aria-label="工作区"><button id="dataTab" aria-pressed="true">数据采集</button><button id="analysisTab" aria-pressed="false">表与分析</button></nav>
+<p id="message" role="status"></p>
+<section id="collection"><h2>数据覆盖</h2>
+<div class="controls source-filter"><label>按研究问题筛选<select id="question"></select></label>
+<label class="manual"><input id="manualTables" type="checkbox">显示全国手工导入表（含 2018 年）</label></div><div class="scroll"><table><thead><tr><th>来源与地区</th><th>覆盖年份</th><th>本地状态</th><th>采集</th></tr></thead><tbody id="coverage"></tbody></table></div>
+<h2>采集记录</h2><div id="jobs"></div><h2>已入库版本</h2><div id="versions"></div>
+<input type="file" id="upload" accept=".xlsx,.zip,.json,.csv" hidden></section>
+<section id="analysis" hidden><div id="empty" hidden><p>本地还没有投入产出表。取得一张原表后，即可查看其行业关系。</p><button id="toData">选择数据源</button></div>
+<div id="viewer" hidden><div class="controls"><label>数据版本<select id="version"></select></label><label>年份<select id="year"></select></label><label id="domesticIndustry">行业<select id="industry"></select></label></div>
+<div id="guide" aria-live="polite"></div><p id="metadata"></p><div id="references"></div>
+<article id="processView" hidden>
+<h2>中国出口加工分拆</h2>
+<div class="controls"><label>出口行业<select id="processSector"></select></label><label>首个贸易伙伴<select id="processPartner"></select></label></div>
+<div id="processResult" aria-live="polite"></div></article>
+<article id="worldView" hidden>
+<details id="exportPanel"><summary>出口增加值分解</summary>
+<div class="controls"><label>出口经济体<select id="exporter"></select></label><label>出口行业<select id="exportSector"></select></label><label>首个贸易伙伴<select id="exportPartner"></select></label></div>
+<div id="exportResult" aria-live="polite"></div></details>
+<details id="lengthPanel"><summary>生产长度与上游度</summary>
+<div class="controls"><label>经济体<select id="lengthCountry"></select></label><label>行业<select id="lengthSector"></select></label></div>
+<div id="lengthResult" aria-live="polite"></div></details>
+<h2>跨国投入与最终需求</h2>
+<div class="controls"><label>供应地<select id="origin"></select></label><label>使用地<select id="destination"></select></label><label>使用行业<select id="useSector"></select></label></div>
+<div id="worldResults" aria-live="polite"></div></article>
+<div id="domesticView"><article><h2 id="industryName"></h2><div id="metrics" class="metrics"></div>
+<details id="linkagePanel"><summary>国内产业带动与出口进口含量</summary>
+<p id="linkageHint"></p><form id="demandForm" class="controls"><label>本行业新增最终需求 <span id="demandUnit"></span><input id="demand" type="number" step="any" min="0.000000000001" max="1000000000000" value="1" required></label><button>计算</button></form>
+<div id="linkageResult" aria-live="polite"></div></details>
+<section id="importUse" hidden><h3>本行业使用的进口商品</h3><p>原表省略号保留为缺值。合计仅加总已列金额。</p><div id="importProducts" class="rank"></div></section>
+<div id="flowRanks" class="pair"><section><h3>主要供应行业</h3><p>沿列读取 · 份额占本行业中间投入</p><div id="up"></div></section>
+<section><h3>主要使用行业</h3><p>沿行读取 · 份额占本行业中间销售</p><div id="down"></div></section></div>
+<details id="finalPanel" open><summary>最终用途</summary><div id="final"></div></details>
+<details id="trendPanel"><summary>历年产业指标</summary><div id="trend"></div></details></article>
+<article><h2 id="matrixHeading">行业流量矩阵</h2><p id="matrixNote">行是供应行业，列是使用行业。颜色越深，金额绝对值越大。选择格子可查看金额。</p>
+<div id="matrixRanges" class="controls" hidden><label>供应行范围<select id="rowRange"></select></label><label>使用列范围<select id="columnRange"></select></label></div>
+<p id="cell" aria-live="polite"></p><div class="matrixWrap"><table id="matrix"></table></div></article>
+</div></div></section></main></body></html>

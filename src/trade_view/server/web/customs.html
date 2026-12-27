@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>中国海关原表 · TradeView</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ root_path }}/static/console.css?v=5110">
+  <link rel="stylesheet" href="{{ root_path }}/static/customs.css?v=5230">
+  <script src="{{ root_path }}/static/customs.js?v=5230" defer></script>
+</head>
+<body class="customs" data-import-api="{{ api_path }}" data-requires-key="{{ '1' if requires_key else '0' }}">
+  <header class="topbar">
+    <div><a href="{{ root_path }}/console#comtrade">TradeView</a><span class="crumb">/</span>中国海关原表</div>
+    {% if requires_key %}
+    <button type="button" class="button secondary small" id="customs-auth">连接设置</button>
+    {% endif %}
+  </header>
+  <main>
+    <div class="page-heading">
+      <div>
+        <h1>中国海关原表</h1>
+        <p>导入同一月份、流向、伙伴和币种的统计原表。核对字段及样行后保存版本。</p>
+      </div>
+      <a class="button secondary" href="https://stats.customs.gov.cn/" target="_blank" rel="noopener noreferrer">海关统计查询 ↗</a>
+    </div>
+    <p class="notice danger" id="customs-error" role="alert" hidden></p>
+    <p class="notice subtle" id="customs-status" role="status" hidden></p>
+    <article class="card">
+      <div class="card-heading"><div><h2>导入</h2><p>支持 CSV 和 XLSX，单文件最多 20 MB。</p></div></div>
+      <form id="customs-upload" class="customs-form">
+        <label class="customs-span-2">导出的文件
+          <input name="file" type="file" accept=".csv,.xlsx" required>
+        </label>
+        <label class="customs-span-2">来源网址
+          <input name="source_url" type="url" value="https://stats.customs.gov.cn/" maxlength="1500" required>
+        </label>
+        <label>统计月
+          <input name="period" type="month" required>
+        </label>
+        <label>贸易流向
+          <select name="flow_code" required>
+            <option value="X">出口</option>
+            <option value="M">进口</option>
+          </select>
+        </label>
+        <label>海关伙伴代码
+          <input name="partner_code" type="text" pattern="[0-9]{3}" maxlength="3" inputmode="numeric" placeholder="如 502" required>
+        </label>
+        <label>发布日（若原表注明）
+          <input name="published_at" type="date">
+        </label>
+        <label>商品分类版本
+          <select name="classification_code">
+            <option value="domestic">当年中国海关商品目录</option>
+            {% for edition in range(7) %}
+            <option value="H{{ edition }}">H{{ edition }}（文件已按该版本汇总）</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>商品编码位数
+          <select name="hs_level">
+            <option value="8">8 位</option>
+            <option value="6" disabled>6 位</option>
+            <option value="4" disabled>4 位</option>
+            <option value="2" disabled>2 位</option>
+          </select>
+        </label>
+        <label>金额币种
+          <select name="currency"><option value="CNY">人民币</option><option value="USD">美元</option></select>
+        </label>
+        <label>原表的金额栏单位
+          <select name="amount_scale">
+            <option value="1">元</option>
+            <option value="1000">千元</option>
+            <option value="10000">万元</option>
+            <option value="1000000">百万元</option>
+            <option value="100000000">亿元</option>
+          </select>
+        </label>
+        <label class="customs-wide">原查询筛选的商品编码（可选）
+          <input name="covered_codes" placeholder="多个编码用逗号分隔">
+          <span class="help">填写原查询明确覆盖的编码。留空时，仅记录表内出现的商品。</span>
+        </label>
+        <details class="customs-wide">
+          <summary>工作表与列名</summary>
+          <div class="customs-form customs-advanced">
+            <label>工作表名称<input name="sheet" maxlength="31" placeholder="单工作表可留空"></label>
+            <label>标题行<input name="header_row" type="number" min="1" max="100" value="1" required></label>
+            <p class="help customs-wide">标准列名会自动识别。手工指定时填写原表中的完整列名。</p>
+            {% for field, label in (
+                ('cmd_code', '商品编码'), ('amount', '金额'), ('quantity', '第一数量'),
+                ('quantity_unit', '第一数量单位'), ('secondary_quantity', '第二数量'),
+                ('secondary_quantity_unit', '第二数量单位'), ('period', '数据年月'),
+                ('partner_code', '贸易伙伴编码'), ('flow_code', '流向'),
+                ('currency', '币种'), ('classification_code', '分类版本')
+            ) %}
+            <label>{{ label }}<input name="map_{{ field }}" maxlength="160" placeholder="自动识别"></label>
+            {% endfor %}
+          </div>
+        </details>
+        <div class="customs-wide"><button type="submit" class="button primary" id="customs-preview-submit">预览原表</button></div>
+      </form>
+      <section class="customs-result" id="customs-preview" aria-live="polite" hidden>
+        <h3>预览</h3>
+        <p class="muted" id="customs-preview-info"></p>
+        <ul class="customs-notes" id="customs-preview-notes"></ul>
+        <div class="table-scroll"><table><thead><tr>
+          <th>原表行</th><th>商品编码</th><th>金额</th><th>第一数量</th><th>第二数量</th>
+        </tr></thead><tbody id="customs-preview-rows"></tbody></table></div>
+        <div class="customs-confirm">
+          <label><input id="customs-confirm-check" type="checkbox"> 已核对统计口径、列名和样行</label>
+          <button type="button" class="button primary" id="customs-confirm" disabled>确认导入</button>
+        </div>
+      </section>
+    </article>
+    <article class="card" id="customs-history-card">
+      <div class="card-heading"><div><h2>已导入版本</h2><p>同一统计范围的新文件保留为新版本。</p></div><button type="button" class="button secondary small" id="customs-refresh">刷新</button></div>
+      <div class="table-scroll"><table><thead><tr>
+        <th>月份</th><th>流向 / 伙伴</th><th>口径</th><th>文件</th><th>版本 / 行数</th><th>归档时间</th><th>操作</th>
+      </tr></thead><tbody id="customs-list"></tbody></table></div>
+      <div class="table-footer custom-pagination"><button type="button" class="button secondary small" id="customs-more" hidden>下一页</button></div>
+      <section class="customs-result" id="customs-detail" aria-live="polite" hidden>
+        <h3>原表与版本</h3><dl id="customs-detail-meta" class="customs-meta"></dl>
+        <div class="table-scroll"><table><thead><tr>
+          <th>原表行</th><th>商品编码</th><th>金额</th><th>第一数量</th><th>第二数量</th>
+        </tr></thead><tbody id="customs-detail-rows"></tbody></table></div>
+      </section>
+    </article>
+    {% if requires_key %}
+    <dialog id="customs-key-dialog">
+      <form method="dialog">
+        <h2>连接设置</h2>
+        <label>TradeView API Key<input id="customs-key" type="password" autocomplete="off"></label>
+        <div class="customs-dialog-actions"><button class="button secondary" value="cancel">取消</button><button class="button primary" value="save">保存</button></div>
+      </form>
+    </dialog>
+    {% endif %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+project:
+  name: trade_view
+  version: 0.2.0
+  description: A股日线同步 + 股票观察研究工作台 V1
+  package_root: src/trade_view
+  python_requires: ">=3.10"
+
+build:
+  standard_pyproject: pyproject.toml
+  package_manager: setuptools
+  console_scripts:
+    - name: trade-view
+      entrypoint: trade_view.app.cli:main
+
+paths:
+  config: config/settings.yaml
+  data_dir: stock_data
+  outputs_dir: outputs
+  market_stats_dir: outputs/market_stats
+  observe_dir: stock_data/observe
+  attachments_dir: stock_data/observe/attachments
+
+modules:
+  - name: trade_view.data
+    responsibility: 日线同步、股票列表刷新、本地 parquet 校验
+  - name: trade_view.market
+    responsibility: 日度 snapshot 计算、市场画像聚合、分布图输出
+  - name: trade_view.observe
+    responsibility: 导入批次、分析决策、观察池、交易、笔记、附件、时间线、K线详情
+  - name: trade_view.common
+    responsibility: 配置、日志、路径、日期工具
+  - name: trade_view.app
+    responsibility: CLI 入口与任务编排
+
+commands:
+  - trade-view sync-list
+  - trade-view sync-daily --mode full --start 20180101 --end 20260403
+  - trade-view sync-daily --mode incremental --end 20260403
+  - trade-view validate-daily
+  - trade-view market-profile --date 2026-04-03
+  - trade-view observe-init --sync-stock-master
+  - trade-view observe-import --file ./candidates.csv --batch-name 2026-04-06候选池 --topic AI算力
+  - trade-view observe-gui
+
+deliverables:
+  - daily_bar parquet files under stock_data/daily
+  - stock universe parquet under stock_data/stock_list_<provider>.parquet
+  - daily snapshot parquet under outputs/market_stats
+  - market profile json under outputs/market_stats
+  - market distribution png charts under outputs/market_stats/plots
+  - observe database under stock_data/observe/observe.duckdb
+  - attachments under stock_data/observe/attachments

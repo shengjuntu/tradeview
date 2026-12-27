@@ -1,0 +1,20 @@
+/* Only the standalone server loads this shell. */
+:root {
+  color-scheme: light;
+  background: #f4f7f9;
+  color: #1c2c3a;
+  font: 14px/1.55 Inter, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.shell { max-width: 1260px; margin-inline: auto; padding-inline: clamp(15px, 4vw, 32px); }
+.masthead { background: #172b37; color: white; }
+.masthead-inner { min-height: 64px; display: flex; gap: 11px; align-items: center; }
+.brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: #b9e6d9; color: #194b45; font: 750 14px ui-monospace, monospace; }
+.masthead h1 { margin: 0; font-size: 18px; font-weight: 650; }
+.masthead h1 span { margin-left: 10px; color: #b8c7d8; font-size: 12px; font-weight: 400; }
+.workspace { padding-block: 25px 32px; }
+@media (max-width: 510px) {
+  .masthead h1 span { display: none; }
+  .workspace { padding-top: 12px; }
+}

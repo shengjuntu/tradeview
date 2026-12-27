@@ -1,0 +1,470 @@
+from pathlib import Path
+from tempfile import TemporaryFile
+from urllib.parse import quote, unquote
+from zipfile import BadZipFile
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import Response
+from starlette.concurrency import run_in_threadpool
+
+from trade_view.input_output import export_value, nbs, processing, production
+from trade_view.input_output.analysis import import_share, matrix, sector
+from trade_view.input_output.catalog import (
+    ANNUAL_FILES,
+    ANNUAL_WORKBOOKS,
+    SOURCES,
+    default_year,
+)
+from trade_view.input_output.linkages import InsufficientData, analyse
+from trade_view.input_output.store import Store, download, file_limit
+from trade_view.server.jobs import ActiveJobConflict
+
+from .console import templates
+
+router = APIRouter()
+API = "/api/v1/input-output"
+
+
+def source_for(key):
+    if key not in SOURCES:
+        raise HTTPException(404, "未知数据源")
+    return SOURCES[key]
+
+
+def store(request):
+    return Store(request.app.state.cfg.data_dir)
+
+
+def annual(request, rev, year):
+    try:
+        return store(request).annual(rev, year)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/input-output/", include_in_schema=False)
+def page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "input-output.html",
+        {"root_path": request.scope.get("root_path", "").rstrip("/")},
+    )
+
+
+@router.get(API)
+def catalog(request: Request):
+    data = store(request).catalog()
+    jobs = request.app.state.job_manager
+    data["jobs"] = [
+        {
+            k: r.get(k)
+            for k in (
+                "job_id",
+                "status",
+                "progress_current",
+                "progress_total",
+                "message",
+                "job_type",
+                "payload",
+            )
+        }
+        for key, s in SOURCES.items()
+        if s.urls
+        for r in jobs.list_jobs(job_type="iot_" + key, limit=3)
+    ]
+    return data
+
+
+@router.post(API + "/sources/{key}/fetch", status_code=202)
+def fetch(key: str, request: Request, year: int | None = None):
+    source = source_for(key)
+    if year is None:
+        year = default_year(key)
+    if key in ANNUAL_FILES and year not in source.years:
+        raise HTTPException(422, "来源未登记所选年份")
+    if key in ANNUAL_FILES and not ANNUAL_FILES[key][str(year)]["url"]:
+        raise HTTPException(422, "此年份请导入官方年度原表")
+    if not source.urls:
+        raise HTTPException(400, "该来源需要导入授权工作簿")
+    data_dir = request.app.state.cfg.data_dir
+
+    def runner(jobs, jid, _payload):
+        last = [-1]
+
+        def progress(current, total):
+            mb = current // (1024**2)
+            if mb != last[0]:
+                jobs.check_cancelled(jid)
+                jobs.set_progress(jid, current, total, message="下载原表")
+                last[0] = mb
+
+        payload, name = (
+            download(source, progress, year)
+            if key in ANNUAL_FILES
+            else download(source, progress)
+        )
+        jobs.check_cancelled(jid)
+        jobs.set_progress(jid, len(payload), len(payload), message="解析并核对行业合计")
+        return Store(data_dir).install(
+            key, payload, name, year, lambda: jobs.check_cancelled(jid)
+        )
+
+    try:
+        jid = request.app.state.job_manager.submit(
+            "iot_" + key,
+            {"year": year} if key in ANNUAL_FILES else {},
+            runner,
+            reuse_active=True,
+        )
+    except ActiveJobConflict as exc:
+        raise HTTPException(409, "该来源正在下载另一年份，完成后可继续采集") from exc
+    return {"job_id": jid}
+
+
+@router.post(API + "/sources/{key}/import")
+async def upload(key: str, request: Request, year: int | None = None):
+    source = source_for(key)
+    if year is None:
+        year = default_year(key)
+    if key in ANNUAL_FILES and year not in source.years:
+        raise HTTPException(422, "来源未登记所选年份")
+    limit = file_limit(key)
+    with TemporaryFile() as f:
+        async for block in request.stream():
+            if f.tell() + len(block) > limit:
+                raise HTTPException(413, f"文件超过 {limit // 1024**2} MiB")
+            f.write(block)
+        f.seek(0)
+        name = {
+            nbs.SOURCE: "table.zip",
+            "yearbook": "table.zip",
+            "estat": "table.json",
+        }.get(source.kind, "table.xlsx")
+        supplied = Path(
+            unquote(request.headers.get("X-Filename", "")).replace(chr(92), "/")
+        ).name[:180]
+        if supplied and all(c.isprintable() for c in supplied):
+            name = supplied
+        database = store(request)
+        try:
+            result = await run_in_threadpool(
+                database.install, key, f.read(), name, year
+            )
+        except (ValueError, BadZipFile, TypeError, OSError, KeyError) as exc:
+            await run_in_threadpool(
+                database.record_import, key, name, "failed", str(exc)[:240]
+            )
+            raise HTTPException(422, str(exc)) from exc
+        await run_in_threadpool(
+            database.record_import, key, name, "success", f"版本 #{result['revision']}"
+        )
+        return result
+
+
+@router.get(API + "/versions/{rev}/original")
+def original(rev: int, request: Request):
+    try:
+        name, payload = store(request).raw(rev)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return Response(
+        payload,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": "attachment; filename*=UTF-8''"
+            + quote(Path(name).name)
+        },
+    )
+
+
+@router.get(API + "/versions/{rev}/{year}")
+def view(rev: int, year: int, request: Request):
+    t = annual(request, rev, year)
+    if t.get("basis") == processing.BASIS:
+        return {**{k: v for k, v in t.items() if k != "amounts"}, "revision": rev}
+    if t.get("basis") == "world":
+        return {**t, "revision": rev}
+    return {
+        **{
+            k: t[k]
+            for k in (
+                "names",
+                "codes",
+                "unit",
+                "sheet",
+                "price",
+                "classification",
+                "checks",
+            )
+        },
+        **({"verification": t["verification"]} if "verification" in t else {}),
+        "basis": t.get("basis", "symmetric"),
+        "row_codes": t.get("product_codes", t["codes"]),
+        "row_names": t.get("product_names", t["names"]),
+        "matrix": matrix(t),
+        "has_imports": "Imports" in t["matrix"] or "import_inputs" in t,
+        "matrix_scope": "进口商品使用"
+        if t.get("basis") == "import_use"
+        else "国产中间流量"
+        if "import_inputs" in t
+        else "中间流量",
+        "has_domestic": "Domestic" in t["matrix"],
+    }
+
+
+@router.get(API + "/versions/{rev}/{year}/industry/{code}")
+def industry(rev: int, year: int, code: str, request: Request):
+    t = annual(request, rev, year)
+    if t.get("basis") in ("world", processing.BASIS):
+        raise HTTPException(409, "请使用该表的跨国或出口分组分析")
+    if code not in t["codes"]:
+        raise HTTPException(404, "该年份没有此行业")
+    return sector(t, code)
+
+
+@router.get(API + "/versions/{rev}/trend/{code}")
+def trend(rev: int, code: str, request: Request, reference_year: int | None = None):
+    database = store(request)
+    versions = database.catalog()["versions"]
+    version = next((v for v in versions if v["id"] == rev), None)
+    if not version:
+        raise HTTPException(404, "版本不存在")
+    reference = (
+        annual(request, rev, reference_year) if reference_year is not None else None
+    )
+    values = []
+    selected = {year: rev for year in version["years"]}
+    if version["source"] in ANNUAL_WORKBOOKS and reference is not None:
+        # Descending revisions, except that an explicitly selected vintage wins.
+        for other in versions:
+            if other["source"] == version["source"]:
+                for y in other["years"]:
+                    selected.setdefault(y, other["id"])
+    for year, revision in sorted(selected.items()):
+        t = database.annual(revision, year)
+        if t.get("basis") in ("world", processing.BASIS):
+            raise HTTPException(409, "请使用该表的跨国或出口分组分析")
+        if (
+            version["source"] == nbs.SOURCE
+            and reference is not None
+            and (
+                t["classification"] != reference["classification"]
+                or t["unit"] != reference["unit"]
+                or t["names"] != reference["names"]
+            )
+        ):
+            continue
+        if code in t["codes"]:
+            if t.get("basis") == "import_use":
+                detail = sector(t, code)
+                values.append(
+                    {
+                        "year": year,
+                        "listed_total": detail["listed_total"],
+                        "listed": detail["listed"],
+                    }
+                )
+                continue
+            i = t["codes"].index(code)
+            row = {"year": year, "go": t["go"][i], "import_share": import_share(t, i)}
+            if version["source"] in ANNUAL_WORKBOOKS:
+                row["revision"] = revision
+            if reference is not None:
+                row.update(multiplier=None, export_share=None)
+                if any(
+                    t[k] != reference[k]
+                    for k in ("classification", "price", "unit", "codes", "names")
+                ):
+                    row["reason"] = "年份间的部门分类或计价口径不同"
+                else:
+                    try:
+                        result = analyse(t, code)
+                        row["multiplier"] = result["multiplier"]
+                        row["export_share"] = (result["exports"] or {}).get("share")
+                        row["reason"] = result.get("export_reason")
+                    except InsufficientData as exc:
+                        row["reason"] = str(exc)
+            values.append(row)
+    return values
+
+
+@router.get(API + "/versions/{rev}/{year}/industry/{code}/linkages")
+def linkages(
+    rev: int,
+    year: int,
+    code: str,
+    request: Request,
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    t = annual(request, rev, year)
+    if t.get("basis") in ("world", processing.BASIS):
+        raise HTTPException(409, "请使用该表的跨国或出口分组分析")
+    if code not in t["codes"]:
+        raise HTTPException(404, "该年份没有此行业")
+    try:
+        return {
+            "available": True,
+            "revision": rev,
+            "year": year,
+            "code": code,
+            **analyse(t, code, demand),
+        }
+    except InsufficientData as exc:
+        return {
+            "available": False,
+            "revision": rev,
+            "year": year,
+            "code": code,
+            "reason": str(exc),
+        }
+
+
+@router.get(API + "/versions/{rev}/{year}/partners")
+def partners(
+    rev: int,
+    year: int,
+    request: Request,
+    origin: str = "CN",
+    destination: str = "DE",
+    sector: str = "ALL",
+):
+    meta = annual(request, rev, year)
+    if meta.get("basis") != "world":
+        raise HTTPException(409, "此表未区分双边来源及目的地")
+    try:
+        return {
+            "revision": rev,
+            "year": year,
+            "source": meta["source"],
+            **store(request).partners(rev, year, meta, origin, destination, sector),
+        }
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/{year}/processing")
+def processing_report(
+    rev: int, year: int, request: Request, sector: str = "ALL", partner: str = "ALL"
+):
+    meta = annual(request, rev, year)
+    if meta.get("basis") != processing.BASIS:
+        raise HTTPException(
+            409, "当前原表不具备中国出口加工分组，请选择 OECD ICIO 中国分拆表"
+        )
+    try:
+        return store(request).processing_report(rev, meta, sector, partner)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def world_table(request, rev, year):
+    t = annual(request, rev, year)
+    if t.get("basis") != "world":
+        raise HTTPException(409, "此分析需要含跨境中间投入的多区域表")
+    return t
+
+
+def length_job(rev, year):
+    return f"iot_length_{production.METHOD}_{rev}_{year}"
+
+
+def pending_status(request, job_type):
+    jobs = request.app.state.job_manager.list_jobs(job_type=job_type, limit=1)
+    if not jobs:
+        return {"state": "unprepared"}
+    job = jobs[0]
+    return {
+        "state": job["status"],
+        "job_id": job["job_id"],
+        "message": job.get("message"),
+    }
+
+
+@router.get(API + "/versions/{rev}/{year}/production-length")
+def production_length(rev: int, year: int, request: Request, country: str, sector: str):
+    meta = world_table(request, rev, year)
+    try:
+        series = store(request).length_series(meta, country, sector)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    for row in series:
+        if row["state"] == "unprepared":
+            row.update(
+                pending_status(request, length_job(row["revision"], row["year"]))
+            )
+    return {
+        "revision": rev,
+        "year": year,
+        "method": production.METHOD,
+        "source": meta["source"],
+        "country": country,
+        "sector": sector,
+        "industry": meta["names"][meta["codes"].index(sector)],
+        "series": series,
+    }
+
+
+@router.post(API + "/versions/{rev}/{year}/production-length/build", status_code=202)
+def build_production_length(rev: int, year: int, request: Request):
+    meta = world_table(request, rev, year)
+    database = store(request)
+    if database.has_lengths(rev, year):
+        return {"state": "ready"}
+
+    def runner(jobs, jid, _payload):
+        jobs.set_progress(jid, 0, 1, message="从本地跨国原表核算生产长度")
+        database.build_lengths(rev, year, meta, lambda: jobs.check_cancelled(jid))
+        jobs.set_progress(jid, 1, 1, message="已保存年度生产长度")
+        return {"revision": rev, "year": year}
+
+    jid = request.app.state.job_manager.submit(
+        length_job(rev, year), {}, runner, reuse_active=True
+    )
+    return {"state": "queued", "job_id": jid}
+
+
+def export_job(rev, year):
+    return f"iot_export_{export_value.METHOD}_{rev}_{year}"
+
+
+@router.get(API + "/versions/{rev}/{year}/export-content")
+def export_content(
+    rev: int,
+    year: int,
+    request: Request,
+    exporter: str = "CN",
+    partner: str = "ALL",
+    sector: str = "ALL",
+):
+    meta = world_table(request, rev, year)
+    try:
+        export_value.select(meta, exporter, partner, sector)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    block = store(request).export_block(rev, year, exporter)
+    if block is not None:
+        return {
+            "revision": rev,
+            "year": year,
+            **export_value.result(meta, block, exporter, partner, sector),
+        }
+    return pending_status(request, export_job(rev, year))
+
+
+@router.post(API + "/versions/{rev}/{year}/export-content/build", status_code=202)
+def build_export_content(rev: int, year: int, request: Request):
+    meta = world_table(request, rev, year)
+    database = store(request)
+    if database.export_block(rev, year, meta["countries"][0]) is not None:
+        return {"state": "ready"}
+
+    def runner(jobs, jid, _payload):
+        jobs.set_progress(jid, 0, 1, message="从已保存的年度原表计算出口分解")
+        database.build_exports(rev, year, meta, lambda: jobs.check_cancelled(jid))
+        jobs.set_progress(jid, 1, 1, message="分解已保存")
+        return {"revision": rev, "year": year}
+
+    jid = request.app.state.job_manager.submit(
+        export_job(rev, year), {}, runner, reuse_active=True
+    )
+    return {"state": "queued", "job_id": jid}

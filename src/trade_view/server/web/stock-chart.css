@@ -1,0 +1,105 @@
+#stock-chart { padding: 20px 24px 14px; overflow: visible; }
+.stock-chart-head, .stock-chart-toolbar, .stock-chart-filters, .stock-chart-foot, .stock-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.stock-chart-head, .stock-chart-toolbar, .stock-chart-foot { justify-content: space-between; }
+.stock-chart-head { padding-bottom: 15px; }
+.stock-chart-head h2 { margin: 0; }
+.stock-chart-picker { position: relative; width: min(225px, 100%); }
+.stock-chart-picker input, .stock-chart-source { height: 34px; font-size: 12px; }
+.stock-chart-popup {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  box-shadow: 0 7px 22px #19354321;
+  overflow: hidden;
+}
+.stock-chart-search-status { padding: 8px 10px; font-size: 12px; color: #526572; }
+.stock-chart-search-status:empty { display: none; }
+.stock-chart-options { max-height: 230px; overflow-y: auto; }
+.stock-chart-option {
+  padding: 7px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+.stock-chart-option small, .stock-chart-identity span, .stock-chart-foot { font-size: 11px; color: #5f7381; }
+.stock-chart-option small { font-variant-numeric: tabular-nums; }
+.stock-chart-option:hover, .stock-chart-option[aria-selected="true"] { background: var(--teal-light); color: var(--teal-dark); }
+.stock-chart-toolbar { padding: 15px 0 12px; border-top: 1px solid var(--line); }
+.stock-chart-identity { display: grid; gap: 2px; }
+.stock-chart-identity strong { font-size: 17px; font-weight: 650; }
+.stock-chart-feedback { display: flex; align-items: center; gap: 10px; padding: 14px 0 20px; color: #5f7381; font-size: 13px; }
+.stock-chart-source { width: auto; padding: 3px 8px; }
+.stock-chart-ranges { display: inline-flex; gap: 2px; padding: 2px; background: #f1f5f5; border-radius: 6px; }
+.stock-chart-range { padding: 5px 9px; border: 0; border-radius: 4px; background: transparent; color: #556875; font-size: 11px; }
+.stock-chart-range[aria-pressed="true"] { background: #fff; color: var(--teal-dark); box-shadow: 0 1px 3px #17374025; font-weight: 650; }
+.stock-chart-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 15px;
+  margin: 0 0 6px;
+  padding: 7px 0;
+  border-block: 1px solid #edf1f2;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.stock-chart-metrics div { display: flex; gap: 5px; align-items: baseline; }
+.stock-chart-metrics dt { color: #5f7381; }
+.stock-chart-metrics dd { margin: 0; font-weight: 550; }
+.stock-chart-plot { width: 100%; cursor: crosshair; border-radius: 3px; touch-action: pan-y; }
+.stock-chart-plot:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.stock-chart-plot svg { display: block; overflow: visible; font-family: inherit; }
+.stock-chart-axis line { stroke: #e4ebee; stroke-width: 1; }
+.stock-chart-axis text { fill: #5a7180; font-size: 10px; font-variant-numeric: tabular-nums; }
+.stock-chart-up, .stock-chart-up-key { color: #b34647; }
+.stock-chart-down, .stock-chart-down-key { color: #117c69; }
+.stock-chart-flat, .stock-chart-flat-key { color: #667784; }
+.stock-chart-marks rect { fill: currentColor; }
+.stock-chart-marks line { stroke: currentColor; }
+.stock-chart-volume { opacity: .62; }
+.stock-chart-crosshair { stroke: #506875; stroke-dasharray: 3 3; stroke-width: .9; }
+.stock-chart-foot { margin-top: 9px; }
+.stock-chart-legend { gap: 12px; }
+.stock-chart-legend span::before { content: ""; display: inline-block; height: 7px; width: 7px; margin-right: 4px; border-radius: 1px; background: currentColor; }
+.stock-chart-note { margin-top: 8px; color: #775822; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  #stock-chart { padding: 16px 14px 12px; }
+  .stock-chart-picker { width: min(190px, 100%); }
+  .stock-chart-filters { gap: 6px; }
+  .stock-chart-range { padding: 6px 8px; }
+  .stock-chart-metrics { gap: 2px 10px; font-size: 11px; }
+}
+
+.stock-quote-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.stock-quote-filters input, .stock-quote-filters select { width: auto; max-width: 100%; height: 35px; font-size: 12px; }
+.stock-quote-filters input[type=search] { width: min(245px, 100%); }
+.stock-quote-status { color: #59707b; font-size: 12px; margin: 12px 0 10px; }
+.stock-quote-scroll { max-height: min(62vh, 540px); }
+.stock-quote-scroll th { position: sticky; top: 0; z-index: 1; }
+.stock-quote-scroll th, .stock-quote-scroll td { padding: 8px 12px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.stock-quote-scroll td:first-child, .stock-quote-scroll th:first-child { text-align: left; }
+.stock-quote-scroll small { display: block; color: #637886; font-size: 11px; }
+.stock-quote-scroll tr { cursor: pointer; }
+.stock-quote-scroll tbody tr:hover { background: #f2f9f7; }
+.stock-quote-rise { color: #b34647; }
+.stock-quote-fall { color: #117c69; }
+.stock-quote-symbol, .stock-chart-back { padding: 1px 0; border: 0; color: var(--teal-dark); background: transparent; font-size: 13px; font-weight: 600; }
+.stock-quote-nav { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 13px; color: #5f7381; font-size: 12px; }
+.stock-chart-titles { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.stock-chart-back { font-size: 12px; font-weight: 500; }
+@media (max-width: 650px) {
+  .stock-quote-filters input[type=search] { flex: 1 1 125px; }
+  .stock-quote-scroll th, .stock-quote-scroll td { padding-inline: 8px; }
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>概览 · 统一价格库</title>
+<link rel="stylesheet" href="/pricedb/static/assets/ui.css">
+</head>
+<body>
+<header>
+  <div class="brand">统一价格库<small>series + quote 一个模型，多源可插拔</small></div>
+  <nav><a href="/console#commodities">商品观察</a><a href="/pricedb/">概览</a><a href="/pricedb/query">价格查询</a><a href="/pricedb/sources">数据源</a></nav>
+</header>
+<main>
+  <div class="grid grid-4" id="kpis"></div>
+
+  <div class="card">
+    <h2>数据源</h2>
+    <div class="scroll-x"><table id="srcTbl">
+      <thead><tr><th>source</th><th>名称</th><th>系列</th><th>观测</th><th>最新</th><th>说明</th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <div class="card"><h2>频率分布</h2><div id="byFreq" class="loading">加载中…</div></div>
+    <div class="card"><h2>品类分布</h2><div id="byCat" class="loading">加载中…</div></div>
+  </div>
+
+  <div class="card">
+    <h2>最新观测 <span class="muted hint" id="latestNote"></span></h2>
+    <div class="scroll-x"><table id="latestTbl">
+      <thead><tr><th>series_id</th><th>名称</th><th>频率</th><th>值</th><th>日期</th></tr></thead>
+      <tbody></tbody></table></div>
+  </div>
+</main>
+<script src="/pricedb/static/assets/api.js"></script>
+<script>
+navActive('/');
+const $ = id => document.getElementById(id);
+
+async function boot() {
+  const st = await jget('/sync/status');
+  const o = st.overview;
+  $('kpis').innerHTML = [
+    ['观测记录', o.rows.toLocaleString('zh-CN'), 'quote 表总行数'],
+    ['序列', o.series.toLocaleString('zh-CN'), '系列 = 源 × 代码 × 字段'],
+    ['数据源', o.sources, '适配器注册'],
+    ['最新日期', o.latest || '—', '跨所有源'],
+  ].map(([l, v, s]) => `<div class="card" style="margin:0">
+      <div class="kpi-label">${l}</div><div class="kpi-value">${v}</div>
+      <div class="kpi-sub">${s}</div></div>`).join('');
+
+  const srcs = await jget('/sources');
+  $('srcTbl').querySelector('tbody').innerHTML = srcs.map(s => `<tr>
+      <td><span class="tag">${s.source}</span></td><td>${s.label}</td>
+      <td>${(s.n_series || 0).toLocaleString('zh-CN')}</td>
+      <td>${(s.n_obs || 0).toLocaleString('zh-CN')}</td>
+      <td class="muted">${s.last_date || '—'}</td>
+      <td class="muted" style="text-align:left;white-space:normal">${s.note || ''}</td></tr>`).join('');
+
+  $('byFreq').className = '';
+  $('byFreq').innerHTML = '<div class="chips">' + o.by_freq.map(f =>
+    `<span class="chip">${FREQ_LABEL[f.freq] || f.freq} ${f.n}</span>`).join('') + '</div>';
+  $('byCat').className = '';
+  $('byCat').innerHTML = '<div class="chips">' + o.by_category.map(c =>
+    `<span class="chip">${c.category || '其他'} ${c.n}</span>`).join('') + '</div>';
+
+  const latest = await jget('/latest', { limit: 60 });
+  $('latestNote').textContent = `（最近 ${latest.length} 条）`;
+  $('latestTbl').querySelector('tbody').innerHTML = latest.map(r => `<tr>
+      <td class="muted">${r.series_id}</td><td>${r.name}</td>
+      <td>${FREQ_LABEL[r.freq] || r.freq}</td><td>${fmt(r.value)}</td>
+      <td class="muted">${r.date}</td></tr>`).join('');
+}
+
+boot().catch(e => document.body.insertAdjacentHTML('beforeend',
+  `<div class="card" style="color:#b42318">${e.message}</div>`));
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+name: 000001_build_position
+symbol: 000001
+plan_type: build_position
+status: active
+priority: high
+topic: 示例
+time_horizon: swing
+scan_frequency: daily_close
+
+thesis: >
+  当前处于平台整理阶段，计划等待温和放量并出现连续上涨后关注建仓。
+
+position_state:
+  mode: flat
+  cost_basis: null
+  position_size: 0
+
+entry_gate:
+  required:
+    - type: has_event
+      event: consolidation
+    - type: not_has_event
+      event: failed_breakout
+  scoring:
+    - type: mild_volume_expand
+      value: [1.2, 2.0]
+      weight: 0.35
+    - type: two_day_up_close
+      weight: 0.30
+    - type: close_above_platform
+      weight: 0.20
+    - type: rsi_above
+      value: 55
+      weight: 0.15
+  veto:
+    - type: has_event
+      event: high_level_divergence
+    - type: long_upper_shadow_with_volume_expand
+
+thresholds:
+  trigger_score_watch: 0.35
+  trigger_score_prepare: 0.55
+  trigger_score_action: 0.75
+
+notify:
+  first_only: false
+  retrigger_after_days: 2
+  severity: action
