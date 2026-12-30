@@ -1,4 +1,24 @@
-# 投入产出表 · 5.42.0
+# 投入产出表 · 5.43.0
+
+## 5.43 第四阶段：环境卫星账户、碳排放与资源足迹
+
+环境卫星账户现在可以绑定到一个已入库的投入产出版本和年份。导入文件支持 CSV、XLSX 和只含一个表格的 ZIP，长表至少需要以下字段。
+
+```text
+sector_code,sector_name,indicator,unit,value
+S01,农业,co2,kg CO2e per output,0.42
+S01,农业,water,m3 per output,1.30
+```
+
+跨国 MRIO 账户还需要 `country` 列，经济体代码必须与当前 MRIO 版本一致。一个文件可以同时包含 `co2`、`water`、`energy`、`material` 等指标，但同一指标的单位必须保持一致。导入时会检查行业代码、经济体代码、重复行、数值有限性和版本绑定关系，账户原件与解析结果一起保存。
+
+| 能力 | 使用方式 | API |
+|---|---|---|
+| 账户导入 | 在当前投入产出版本页面导入环境卫星账户文件 | `POST /api/v1/input-output/versions/{rev}/{year}/satellite/import` |
+| 账户状态 | 查看当前版本已绑定的指标、单位、行数和原件哈希 | `GET /api/v1/input-output/versions/{rev}/{year}/satellite` |
+| 碳与资源足迹 | 选择指标、最终需求经济体、目标行业和需求倍数 | `GET /api/v1/input-output/versions/{rev}/{year}/environmental-footprint` |
+
+环境足迹按“环境强度 × Leontief 生产足迹”计算，并分解为直接足迹、间接足迹和总足迹。跨国表还会给出跨境足迹及其占比，国内表按行业列出足迹贡献。当前接口不把缺失的环境账户自动补零，缺少任一生产部门的强度会中止计算。
 
 ## 5.42 第三阶段：足迹、结构分解与多来源 MRIO 对比
 

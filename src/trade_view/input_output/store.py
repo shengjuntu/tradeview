@@ -14,7 +14,7 @@ from zipfile import ZipFile, ZipInfo
 
 import httpx
 
-from . import export_value, nbs, processing, production, world
+from . import export_value, nbs, processing, production, satellite, world
 from .analysis import validate
 from .catalog import (
     ANNUAL_FILES,
@@ -132,6 +132,11 @@ class Store:
             CREATE TABLE IF NOT EXISTS import_attempt(
                 id INTEGER PRIMARY KEY, source TEXT NOT NULL, filename TEXT NOT NULL,
                 status TEXT NOT NULL, message TEXT NOT NULL, finished TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS satellite_revision(
+                id INTEGER PRIMARY KEY, base_revision INTEGER NOT NULL, year INTEGER NOT NULL,
+                sha TEXT NOT NULL, filename TEXT NOT NULL, acquired TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                original BLOB NOT NULL, data BLOB NOT NULL,
+                UNIQUE(base_revision,year,sha), FOREIGN KEY(base_revision) REFERENCES revision(id));
             """)
 
     def connect(self):
@@ -422,6 +427,66 @@ class Store:
                 "INSERT INTO import_attempt(source,filename,status,message) VALUES(?,?,?,?)",
                 (key, filename, status, message),
             )
+
+    def install_satellite(self, revision, year, payload, name):
+        table = self.annual(revision, year)
+        account = satellite.parse(name, payload, table)
+        account["base_revision"] = revision
+        account["year"] = year
+        digest = hashlib.sha256(payload).hexdigest()
+        packed = gzip.compress(
+            json.dumps(account, allow_nan=False, ensure_ascii=False).encode(),
+            compresslevel=3,
+        )
+        with closing(self.connect()) as db, db:
+            old = db.execute(
+                "SELECT id FROM satellite_revision WHERE base_revision=? AND year=? AND sha=?",
+                (revision, year, digest),
+            ).fetchone()
+            if old:
+                return {"satellite_id": old[0], "added": False, **satellite.metadata(account, old[0])}
+            cur = db.execute(
+                "INSERT INTO satellite_revision(base_revision,year,sha,filename,original,data) VALUES(?,?,?,?,?,?)",
+                (revision, year, digest, Path(name).name, payload, packed),
+            )
+            account_id = cur.lastrowid
+        return {"satellite_id": account_id, "added": True, **satellite.metadata(account, account_id)}
+
+    def satellite(self, revision, year, account_id=None):
+        with closing(self.connect()) as db:
+            if account_id is None:
+                row = db.execute(
+                    "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                    "WHERE base_revision=? AND year=? ORDER BY id DESC LIMIT 1",
+                    (revision, year),
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                    "WHERE id=? AND base_revision=? AND year=?",
+                    (account_id, revision, year),
+                ).fetchone()
+        if not row:
+            raise KeyError("环境卫星账户不存在")
+        account = json.loads(gzip.decompress(row["data"]))
+        meta = satellite.metadata(account, row["id"])
+        meta.update(filename=row["filename"], sha=row["sha"], acquired=row["acquired"])
+        return account, meta
+
+    def satellite_versions(self, revision, year):
+        with closing(self.connect()) as db:
+            rows = db.execute(
+                "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                "WHERE base_revision=? AND year=? ORDER BY id DESC",
+                (revision, year),
+            ).fetchall()
+        result = []
+        for row in rows:
+            account = json.loads(gzip.decompress(row["data"]))
+            item = satellite.metadata(account, row["id"])
+            item.update(filename=row["filename"], sha=row["sha"], acquired=row["acquired"])
+            result.append(item)
+        return result
 
     def catalog(self):
         with closing(self.connect()) as db:

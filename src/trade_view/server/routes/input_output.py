@@ -17,6 +17,7 @@ from trade_view.input_output import (
     processing,
     production,
     raw_preview,
+    satellite,
 )
 from trade_view.input_output.analysis import import_share, matrix, sector
 from trade_view.input_output.catalog import (
@@ -373,6 +374,66 @@ def footprint_view(
             rev,
             year,
             table,
+            country=country,
+            sector=sector,
+            demand=demand,
+        )
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/{year}/satellite")
+def satellite_catalog(rev: int, year: int, request: Request):
+    annual(request, rev, year)
+    return {
+        "revision": rev,
+        "year": year,
+        "accounts": store(request).satellite_versions(rev, year),
+    }
+
+
+@router.post(API + "/versions/{rev}/{year}/satellite/import")
+async def satellite_import(rev: int, year: int, request: Request):
+    annual(request, rev, year)
+    limit = 64 * 1024**2
+    with TemporaryFile() as handle:
+        async for block in request.stream():
+            if handle.tell() + len(block) > limit:
+                raise HTTPException(413, "环境卫星账户文件超过 64 MiB")
+            handle.write(block)
+        handle.seek(0)
+        supplied = Path(
+            unquote(request.headers.get("X-Filename", "")).replace(chr(92), "/")
+        ).name[:180]
+        name = supplied if supplied and all(c.isprintable() for c in supplied) else "satellite.csv"
+        try:
+            return await run_in_threadpool(
+                store(request).install_satellite, rev, year, handle.read(), name
+            )
+        except (KeyError, ValueError, OSError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/{year}/environmental-footprint")
+def environmental_footprint_view(
+    rev: int,
+    year: int,
+    request: Request,
+    indicator: str,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    table = annual(request, rev, year)
+    try:
+        account, _ = store(request).satellite(rev, year)
+        return satellite.environmental_footprint(
+            store(request),
+            rev,
+            year,
+            table,
+            account,
+            indicator=indicator,
             country=country,
             sector=sector,
             demand=demand,

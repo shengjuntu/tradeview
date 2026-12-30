@@ -68,7 +68,7 @@ Compare the [underlying results by sector and year](examples/input-output/China-
 
 ## Input-output workbench
 
-TradeView 5.40 through 5.42 add a dedicated input-output workflow. Select several source-years and submit collection jobs together, inspect bounded previews of the archived original files, open a standard matrix view for `Z`, `Y`, `A`, `L`, and `x`, compare multiple years with SVG curves, screen industries with basic forward and backward linkage indicators, calculate economic input-output footprints, decompose changes across years, and compare installed MRIO sources. The matrix summary reports dimensions, total output, coefficient range, and multiplier range before loading a window of cells.
+TradeView 5.40 through 5.43 add a dedicated input-output workflow. Select several source-years and submit collection jobs together, inspect bounded previews of the archived original files, open a standard matrix view for `Z`, `Y`, `A`, `L`, and `x`, compare multiple years with SVG curves, screen industries with basic forward and backward linkage indicators, calculate economic input-output footprints, bind environmental satellite accounts for carbon and resource indicators, decompose changes across years, and compare installed MRIO sources. The matrix summary reports dimensions, total output, coefficient range, and multiplier range before loading a window of cells.
 
 The standardization and Leontief calculations use [`pymrio`](https://github.com/IndEcol/pymrio) 0.8. TradeView keeps source-specific parsers, units, classifications, checksums, and validation rules around that common calculation layer. Install the optional group explicitly when working from a minimal environment.
 

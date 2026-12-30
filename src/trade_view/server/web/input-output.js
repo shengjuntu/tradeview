@@ -102,6 +102,7 @@
       ["comparisonMode", mode === "comparison"],
       ["linkageAnalysisMode", mode === "linkage"],
       ["footprintMode", mode === "footprint"],
+      ["environmentalMode", mode === "environmental"],
       ["sdaMode", mode === "sda"],
       ["mrioComparisonMode", mode === "mrio"],
     ])
@@ -111,6 +112,7 @@
     $("comparisonPanel").hidden = mode !== "comparison";
     $("linkageAnalysisPanel").hidden = mode !== "linkage";
     $("footprintPanel").hidden = mode !== "footprint";
+    $("environmentalPanel").hidden = mode !== "environmental";
     $("sdaPanel").hidden = mode !== "sda";
     $("mrioComparisonPanel").hidden = mode !== "mrio";
     const showDetail = mode === "detail";
@@ -122,6 +124,7 @@
     if (mode === "comparison" && table) run(showComparison);
     if (mode === "linkage" && table) run(showLinkageAnalysis);
     if (mode === "footprint" && table) run(showFootprint);
+    if (mode === "environmental" && table) run(showEnvironmental);
     if (mode === "sda" && table) run(showSda);
     if (mode === "mrio") run(showMrioComparison);
   }
@@ -692,6 +695,7 @@
     $("comparisonMode").disabled = processing || world;
     $("linkageAnalysisMode").disabled = processing || world;
     $("footprintMode").disabled = processing;
+    $("environmentalMode").disabled = processing;
     $("sdaMode").disabled = processing;
     $("mrioComparisonMode").disabled = processing;
     if (processing) {
@@ -768,6 +772,7 @@
         t.source === "adb" ? "c15" : "C29",
       );
       configureAdvancedControls(t);
+      await configureEnvironmentalControls(t);
       if ($("lengthPanel").open) run(showLengths);
       setExportPartners();
       if ($("exportPanel").open) run(showExports);
@@ -816,8 +821,10 @@
     const importsOnly = t.basis === "import_use";
     configureComparison(t);
     configureAdvancedControls(t);
+    await configureEnvironmentalControls(t);
     $("linkageAnalysisMode").disabled = importsOnly;
     $("footprintMode").disabled = importsOnly;
+    $("environmentalMode").disabled = importsOnly;
     $("sdaMode").disabled = importsOnly;
     if (importsOnly && viewMode === "linkage") viewMode = "detail";
     if (importsOnly && t.checks.partial_subtotals)
@@ -2168,6 +2175,26 @@
     selectMultiple("mrioEntries", current.length ? current : mrioChoices.slice(0, Math.min(3, mrioChoices.length)).map(([key]) => key));
     $("mrioComparisonMode").disabled = mrioChoices.length < 1;
   }
+  async function configureEnvironmentalControls(t) {
+    const sectors = [["ALL", "全部行业"], ...t.codes.map((code, index) => [code, code + " " + t.names[index]])];
+    setChoices($("environmentalSector"), sectors, $("industry").value || "ALL");
+    const countries = (t.countries || []).map((country) => [country, region(country)]);
+    setChoices($("environmentalCountry"), countries.length ? countries : [["CN", "中国"]], $("destination").value || "CN");
+    $("environmentalCountryLabel").hidden = !t.countries;
+    try {
+      const data = await json(path() + "/satellite");
+      const account = data.accounts?.[0];
+      const indicators = account ? Object.entries(account.indicators).map(([key, value]) => [key, key + " · " + value.unit]) : [];
+      setChoices($("environmentalIndicator"), indicators, $("environmentalIndicator").value || indicators[0]?.[0]);
+      $("environmentalMode").disabled = t.basis === "import_use";
+      $("environmentalAccountHint").textContent = account
+        ? `已绑定账户 ${account.filename} · ${account.rows} 行 · ${indicators.length} 个指标 · SHA-256 ${account.sha}`
+        : "当前版本尚未导入环境卫星账户。CSV 至少需要 sector_code、indicator、value 三列。";
+    } catch (error) {
+      $("environmentalMode").disabled = t.basis === "import_use";
+      $("environmentalAccountHint").textContent = "无法读取当前版本的环境卫星账户：" + error.message;
+    }
+  }
   function comparisonText(metric, value) {
     return metric.endsWith("share") ? pct(value) : number(value);
   }
@@ -2427,6 +2454,42 @@
       if (serial === footprintNumber) $("footprintHint").textContent = error.message;
     }
   }
+  let environmentalNumber = 0;
+  async function showEnvironmental() {
+    if (!table || $("environmentalMode").disabled) return;
+    const serial = ++environmentalNumber;
+    const indicator = $("environmentalIndicator").value;
+    if (!indicator) {
+      $("environmentalHint").textContent = "请先导入环境卫星账户。";
+      return;
+    }
+    const params = new URLSearchParams({
+      indicator,
+      country: $("environmentalCountry").value || "CN",
+      sector: $("environmentalSector").value || "ALL",
+      demand: $("environmentalDemand").value || "1",
+    });
+    $("environmentalHint").textContent = "正在计算环境卫星账户足迹…";
+    try {
+      const data = await json(path() + "/environmental-footprint?" + params);
+      if (serial !== environmentalNumber) return;
+      const worldFootprint = data.foreign != null;
+      $("environmentalSummary").replaceChildren(
+        metricCard("总足迹", number(data.total), data.indicator_unit),
+        metricCard("直接足迹", number(data.direct), data.indicator_unit),
+        metricCard("间接足迹", number(data.embodied), data.indicator_unit),
+        metricCard("跨境足迹", worldFootprint ? number(data.foreign) : "国内表", worldFootprint ? pct(data.foreign_share) : "按行业查看"),
+      );
+      renderGrid(
+        $("environmentalTable"),
+        worldFootprint ? ["来源经济体", "环境强度", "足迹贡献"] : ["行业", "环境强度", "足迹贡献"],
+        data.rows.map((row) => [row.code + (row.name && row.name !== row.code ? " " + row.name : ""), row.intensity == null ? "—" : number(row.intensity), number(row.footprint)]),
+      );
+      $("environmentalHint").textContent = data.method + "。指标单位为 " + data.indicator_unit + "。";
+    } catch (error) {
+      if (serial === environmentalNumber) $("environmentalHint").textContent = error.message;
+    }
+  }
   let sdaNumber = 0;
   async function showSda() {
     if (!table || $("sdaMode").disabled) return;
@@ -2618,6 +2681,7 @@
   $("comparisonMode").onclick = () => setViewMode("comparison");
   $("linkageAnalysisMode").onclick = () => setViewMode("linkage");
   $("footprintMode").onclick = () => setViewMode("footprint");
+  $("environmentalMode").onclick = () => setViewMode("environmental");
   $("sdaMode").onclick = () => setViewMode("sda");
   $("mrioComparisonMode").onclick = () => setViewMode("mrio");
   $("standardLoad").onclick = () => run(showStandard);
@@ -2625,8 +2689,27 @@
   $("comparisonLoad").onclick = () => run(showComparison);
   $("linkageAnalysisLoad").onclick = () => run(showLinkageAnalysis);
   $("footprintLoad").onclick = () => run(showFootprint);
+  $("environmentalLoad").onclick = () => run(showEnvironmental);
   $("sdaLoad").onclick = () => run(showSda);
   $("mrioComparisonLoad").onclick = () => run(showMrioComparison);
+  $("satelliteImportButton").onclick = () => $("satelliteUpload").click();
+  $("satelliteUpload").onchange = () =>
+    run(async () => {
+      const file = $("satelliteUpload").files[0];
+      if (!file || !table) return;
+      $("environmentalAccountHint").textContent = "正在导入环境卫星账户 " + file.name + "…";
+      const result = await (
+        await request(path() + "/satellite/import", {
+          method: "POST",
+          body: file,
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+        })
+      ).json();
+      $("environmentalAccountHint").textContent = result.added
+        ? "环境卫星账户已绑定当前版本"
+        : "相同环境卫星账户已存在于当前版本";
+      await configureEnvironmentalControls(table);
+    });
   for (const id of ["standardKind", "standardRowStart", "standardColumnStart", "standardPageSize"])
     $(id).onchange = () => {
       if (viewMode === "standard") run(showStandard);
@@ -2645,6 +2728,10 @@
   for (const id of ["footprintCountry", "footprintSector", "footprintDemand"])
     $(id).onchange = () => {
       if (viewMode === "footprint") run(showFootprint);
+    };
+  for (const id of ["environmentalIndicator", "environmentalCountry", "environmentalSector", "environmentalDemand"])
+    $(id).onchange = () => {
+      if (viewMode === "environmental") run(showEnvironmental);
     };
   for (const id of ["sdaYearA", "sdaYearB", "sdaMetric", "sdaSector", "sdaDemand"])
     $(id).onchange = () => {
