@@ -1,76 +1,75 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>关税历史 · TradeView</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="{{root}}/static/tariffs.css?v=5360">
-<script id="markets" type="application/json">{{ markets|tojson }}</script>
-<script defer src="{{root}}/static/tariffs.js?v=5360"></script>
-</head>
-<body data-root="{{root}}">
-<header><nav><a href="{{root}}/console#comtrade" class="brand">↖ TradeView</a><span>全球贸易 / 关税历史</span>
-<a id="gta" href="{{root}}/gta/">贸易政策 · GTA ↗</a></nav></header>
-<main>
-<div class="flex hero"><div><div class="kicker">TRADEVIEW　 /　 TARIFF HISTORY</div><h1>关税历史</h1></div>
-<button id="open-import">导入 WTO–IMF 文件</button></div>
-{% if login %}<div class="box line"><label>TradeView 访问密钥<input id="admin" type="password" autocomplete="off"></label><button id="login">本次连接</button></div>{% endif %}
-<section class="box search">
-<form id="query">
-<label>进口方<input id="r" list="rs" required maxlength="140" autocomplete="off"><datalist id="rs"></datalist></label>
-<label>伙伴或税率基准<input id="p" list="ps" required maxlength="140" autocomplete="off"><datalist id="ps"></datalist></label>
-<label>商品 HS6<input id="hs" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="例 120190"></label>
-<label>起始年<input type="number" id="start" required min="1900" max="2099"></label>
-<label>结束年<input type="number" id="end" required min="1900" max="2099"></label>
-<label>WITS 口径<select id="method"><option value="reported">报告税率</option><option value="aveestimated">含估算从价等值</option></select></label>
-<div class="actions"><button id="query-local">查询本地</button><button type="submit" id="sync" class="primary">更新 WITS</button></div>
-<div class="examples"><span>快速选择</span>
-<button type="button" data-ex="156/000/120190">中国 · 大豆</button><button type="button" data-ex="156/554/120190">新西兰 → 中国 · 大豆</button>
-<button type="button" data-ex="156/000/850152">中国 · 交流电动机</button><button type="button" data-ex="840/000/870323">美国 · 乘用车</button>
+<section id="trade-tariffs" class="trade-panel" aria-label="关税历史" hidden>
+<script id="tf-markets" type="application/json">{{ markets|tojson }}</script>
+<div class="trade-title">
+  <h2>关税查询</h2>
+  <div class="trade-shortcuts">
+    <a id="tf-gta" href="{{ root_path }}/gta/">查看贸易政策</a>
+    <button id="tf-open-import" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12M6 9l6-6 6 6"/></svg>导入 WTO–IMF 文件</button>
+  </div>
 </div>
+<section class="box search">
+<form id="tf-query">
+<label>进口方<input id="tf-r" list="tf-rs" required maxlength="140" autocomplete="off" placeholder="名称或代码"><datalist id="tf-rs"></datalist></label>
+<label>贸易伙伴 / 基准<input id="tf-p" list="tf-ps" required maxlength="140" autocomplete="off" placeholder="名称或代码"><datalist id="tf-ps"></datalist></label>
+<label>商品 HS6<input id="tf-hs" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="六位商品编码"></label>
+<label>WITS 口径<select id="tf-method"><option value="reported">报告税率</option><option value="aveestimated">含估算从价等值</option></select></label>
+<fieldset class="tf-range"><legend>查询年份</legend>
+  <input aria-label="起始年" type="number" id="tf-start" required min="1900" max="2099"><span>至</span>
+  <input aria-label="结束年" type="number" id="tf-end" required min="1900" max="2099">
+</fieldset>
+<div class="tf-controls"><div class="examples"><span>常用查询</span>
+<button type="button" data-ex="156/000/120190">中国 · 大豆</button>
+<button type="button" data-ex="156/554/120190">新西兰 → 中国 · 大豆</button>
+<button type="button" data-ex="156/000/850152">中国 · 交流电动机</button>
+<button type="button" data-ex="840/000/870323">美国 · 乘用车</button>
+</div>
+<div class="actions"><button type="submit" id="tf-query-local" class="primary">查询本地</button><button type="submit" id="tf-sync">更新 WITS</button></div></div>
 </form>
-<p id="hint" class="muted">输入代码、ISO3 或从候选中选择。更新将读取该商品的可用年份，指定伙伴时同时核对 000 基准。</p>
+<p id="tf-notice" role="status" hidden></p>
 </section>
-<div id="notice" role="status" hidden></div>
-<section class="box" id="data">
-<div class="flex"><div><div class="kicker">WITS　/　UNCTAD TRAINS</div><h2 id="key">年度税率</h2></div><a id="market" href="{{root}}/console#comtrade">查商品贸易额 ↗</a></div>
-<p class="muted" id="series-info"></p><div id="legend"></div><div id="plot" class="scroll"></div>
-<p id="caution"></p>
-<details id="observations"><summary>逐年核对税率、税目数量与 HS 版本</summary>
-<div class="scroll"><table><thead><tr><th>年度</th><th>伙伴</th><th>HS 版本</th><th>税率类型</th><th>简单平均</th><th>最低至最高</th><th>总税目</th><th>非从价税目</th><th>排除代码</th></tr></thead><tbody id="annual"></tbody></table></div></details>
-<div id="links" class="muted"></div>
+<section class="box tf-result" id="tf-data">
+<div class="flex"><h2>年度税率 <small>WITS · UNCTAD TRAINS</small></h2><a id="tf-market" href="{{root_path}}/console?trade_view=analysis#comtrade">查看贸易额 →</a></div>
+<p class="muted" id="tf-key"></p>
+<div id="tf-metrics" hidden></div>
+<div id="tf-no-data" class="tf-empty" hidden>
+<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 5v30h32M11 28v-8m9 8V11m9 17V16"/></svg>
+<div><strong id="tf-no-title">本地暂无年度税率</strong><p id="tf-no-copy">选择「更新 WITS」获取历年数据，缺失记录不代表零税率。</p></div></div>
+<p class="muted" id="tf-series-info"></p><div id="tf-legend"></div><div id="tf-plot" class="scroll"></div>
+<p id="tf-caution"></p>
+<details id="tf-observations"><summary>逐年核对税率、税目数量与 HS 版本</summary>
+<div class="scroll"><table><thead><tr><th>年度</th><th>伙伴</th><th>HS 版本</th><th>税率类型</th><th>简单平均</th><th>最低至最高</th><th>总税目</th><th>非从价税目</th><th>排除代码</th></tr></thead><tbody id="tf-annual"></tbody></table></div></details>
+<div id="tf-links" class="muted"></div>
 </section>
-<section class="box">
-<div class="flex"><div><div class="kicker">WTO　/　IMF</div><h2>关税变动时间线</h2><p class="muted" id="scope"></p></div>
-<select id="batches" aria-label="当前筛选的导入批次" hidden></select></div>
-<p id="summary" class="muted"></p>
-<div class="scroll" id="action-table" hidden><table><thead><tr><th>实施日</th><th>措施</th><th>HS 版本</th><th>调整前</th><th>当期或调整后</th><th>变动（百分点）</th><th>出处与行号</th></tr></thead><tbody id="changes"></tbody></table></div>
-<div id="pages" class="line"></div>
+<section class="box tf-result">
+<div class="flex"><div><h2>关税变动 <small>WTO · IMF</small></h2><p class="muted" id="tf-scope"></p></div>
+<select id="tf-batches" aria-label="当前筛选的导入批次" hidden></select></div>
+<p id="tf-summary" class="muted"></p>
+<div class="scroll" id="tf-action-table" hidden><table><thead><tr><th>实施日</th><th>措施</th><th>HS 版本</th><th>调整前</th><th>当期或调整后</th><th>变动（百分点）</th><th>出处与行号</th></tr></thead><tbody id="tf-changes"></tbody></table></div>
+<div id="tf-pages" class="line"></div>
 </section>
-<section class="box"><h2>本地查询记录</h2><div id="recent" class="examples"></div>
-<div id="imports"></div></section>
+<details class="box" id="tf-history"><summary>本地查询与导入记录</summary><div id="tf-recent" class="examples"></div>
+<div id="tf-imports"></div></details>
 <footer><a href="https://wits.worldbank.org/witsapiintro.aspx" target="_blank" rel="noreferrer">WITS 口径 ↗</a> · <a href="{{portal}}" target="_blank" rel="noreferrer">WTO 官方文件 ↗</a>　简单平均值仅供研究，实际征税还需核对国内税号、原产地和生效条件。</footer>
-</main>
-<dialog id="importer" aria-labelledby="wto-title">
-<div class="flex"><h2 id="wto-title">导入关税变动文件</h2><button id="close">关闭</button></div>
+
+<dialog id="tf-importer" aria-labelledby="tf-wto-title">
+<div class="flex"><h2 id="tf-wto-title">导入关税变动文件</h2><button id="tf-close">关闭</button></div>
 <p>在 <a href="{{portal}}" target="_blank" rel="noreferrer">WTO HS6 下载页 ↗</a> 领取文件。支持 UTF-8 CSV、TSV、含 CSV / TSV 的 ZIP 及 XLSX，单次一个表，最大 256 MiB。</p>
-<form id="upload">
-<label>选择文件<input type="file" accept=".csv,.tsv,.zip,.xlsx" id="file" required></label>
-<div class="line"><label>表头行<input type="number" id="row" value="1" min="1" max="50" required></label>
-<label hidden id="parts">数据表<select id="member"></select></label><button id="preview">预览文件</button></div>
+<form id="tf-upload">
+<label>选择文件<input type="file" accept=".csv,.tsv,.zip,.xlsx" id="tf-file" required></label>
+<div class="line"><label>表头行<input type="number" id="tf-row" value="1" min="1" max="50" required></label>
+<label hidden id="tf-parts">数据表<select id="tf-member"></select></label><button id="tf-preview">预览文件</button></div>
 </form>
-<p id="upload-status" role="status"></p>
-<form id="mapping" hidden>
-<div class="scroll"><table id="sample"></table></div>
+<p id="tf-upload-status" role="status"></p>
+<form id="tf-mapping" hidden>
+<div class="scroll"><table id="tf-sample"></table></div>
 <p>请核对样例和列名。选择实施日，保留税率原口径。至少映射当期税率或变动列。多张表请逐张导入。</p>
 <div class="cols">
-<label>数据发布日 *<input id="release" type="date" required></label>
-<label>数值单位 *<select required id="units"><option value="">请确认单位</option><option value="percent">百分数（3 表示 3%）</option><option value="fraction">小数（0.03 表示 3%）</option></select></label>
+<label>数据发布日 *<input id="tf-release" type="date" required></label>
+<label>数值单位 *<select required id="tf-units"><option value="">请确认单位</option><option value="percent">百分数（3 表示 3%）</option><option value="fraction">小数（0.03 表示 3%）</option></select></label>
 </div>
-<div class="cols" id="fields"></div>
+<div class="cols" id="tf-fields"></div>
 <p class="muted">变动幅度与税率使用同一比例。Excel 百分比格式按底层数值读取。时间、数值或维度不符合要求会撤销整批导入。</p>
-<button id="save" class="primary">确认映射并导入</button>
+<button id="tf-save" class="primary">确认映射并导入</button>
 </form>
 </dialog>
-</body>
-</html>
+</section>

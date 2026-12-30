@@ -93,7 +93,10 @@ def test_china_cutoff_verified_calendar_and_idempotency(source):
     assert result['downloaded_days'] == 3 and not result['reference_warning']
     assert fetched(upstream) == ['20260508', '20260507', '20260506']
     assert service.query('stock_basic')['total'] == 3
-    before = stock_sync_window(service, now=AFTER_CLOSE.replace(hour=9))
+    # 06:59 UTC is 14:59 in Shanghai. At 07:00 UTC the same day becomes eligible.
+    before = stock_sync_window(service, now=AFTER_CLOSE.replace(hour=6, minute=59))
+    at_close = stock_sync_window(service, now=AFTER_CLOSE.replace(hour=7, minute=0))
+    assert at_close['end_date'] == '20260508' and at_close['publication_hour'] == 15
     assert before['end_date'] == '20260507' and before['target_trade_date'] == '20260507'
     upstream.calls.clear()
     second = run(service)

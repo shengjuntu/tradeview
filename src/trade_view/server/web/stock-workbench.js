@@ -28,7 +28,7 @@
     return typeof error === "string" ? error : error?.message || "";
   }
 
-  function create({request, openJob, refreshChart}) {
+  function create({request, openJob, refreshChart, setRealtime}) {
     let overview = null;
     let job = null;
     let timer;
@@ -40,17 +40,48 @@
     let stageJobId = null;
     let savedStages = [];
 
+    function awaitingDaily() {
+      const auto = overview?.automation;
+      const issues = overview?.retry_items || [];
+      return auto?.running && job?.payload?.automatic && !active(job) &&
+        job?.result?.empty_days === 1 && issues.length === 1 && issues[0].stage === "daily" &&
+        issues[0].trade_date === job.payload.priority_date && auto.last_check?.slice(11,13) >= "15" &&
+        auto.last_check?.slice(11,13) < "17" &&
+        auto.last_check.slice(0,10) === marketDate(job.payload.priority_date);
+    }
     function buttonState() {
       const button = $("stock-sync-button");
       button.disabled = !confirmed || sending || !!active(job) || overview?.tushare_configured === false;
       $("stock-include-basic").disabled = button.disabled;
       if (sending) button.textContent = "正在提交…";
       else if (active(job)) button.textContent = job.status === "queued" ? "已排队" : "正在更新…";
+      else if (awaitingDaily()) button.textContent = "立即检查";
       else if (overview?.retry_items?.length || ["partial", "partial_failed", "interrupted", "cancelled", "failed"].includes(job?.status)) {
         button.textContent = "继续同步基础行情";
       } else button.textContent = "同步基础行情";
     }
+    function renderSchedule(data) {
+      const auto = data.automation;
+      if (!auto) return;
+      const rt = auto.realtime || {};
+      const running = auto.running && !auto.error;
+      $("stock-auto").hidden = false;
+      $("stock-auto").dataset.state = running ? "running" : "idle";
+      $("stock-auto-state").textContent = running ? "自动同步已开启" : !auto.enabled ? "自动同步已关闭" :
+        !data.tushare_configured ? "等待配置" : "等待重试";
+      $("stock-auto-policy").textContent = auto.enabled ?
+        "盘前更新股票名单 · 15:00–17:00 每 " + auto.publish_poll_seconds + " 秒检查未入库日线 · 17:05 复核" +
+        (auto.include_daily_basic ? " · 含每日指标" : "") : "可手动同步股票名单和收盘日线。";
+      const notes = [];
+      if (auto.next_check) notes.push("下次检查 " + auto.next_check.slice(11,19) + "（北京时间）");
+      if (auto.error) notes.push(auto.error);
+      if (rt.enabled) notes.push(rt.fresh ? "盘中快照约每 " + rt.interval_seconds + " 秒更新" : rt.message);
+      else notes.push("盘中快照未启用，需 A 股日线 RT 权限");
+      $("stock-auto-next").textContent = notes.join(" · ");
+      setRealtime?.(rt);
+    }
     function renderCoverage(data) {
+      renderSchedule(data);
       const latest = marketDate(data.latest_date);
       const first = marketDate(data.first_date);
       $("stock-latest-date").textContent = latest || "暂无";
@@ -86,6 +117,7 @@
       const visibleStages = stages.filter(stage => stage.status !== "skipped" || !job?.payload?.stage);
       detail("stock-stages", visibleStages.map(stage => {
         let state = stageStates[stage.status] || stage.status;
+        if (stage.stage === "daily" && awaitingDaily()) state = "等待数据";
         if (stage.status === "success" && stage.skipped && !stage.attempted) state = "已复用";
         if (stage.status === "running" && ["cancelled", "interrupted"].includes(job?.status)) state = "中途停止";
         return (stageNames[stage.stage] || stage.stage) + " " + state;
@@ -94,7 +126,7 @@
       // Reconciled on the server across the last batch and its individual repairs.
       // While the current job is finishing, keep its terminal error visible in the job line.
       const issues = overview?.retry_items || [];
-      if (!issues.length || active(job)) { panel.hidden = true; return; }
+      if (!issues.length || active(job) || awaitingDaily()) { panel.hidden = true; return; }
       if (panel.dataset.jobId !== job?.job_id) panel.open = true;
       panel.dataset.jobId = job?.job_id || "";
       panel.hidden = false;
@@ -128,7 +160,8 @@
       chip.className = "chip " + (status && Object.hasOwn(labels, status) ? status.replace("partial_failed", "partial") : "neutral");
       chip.textContent = status ? labels[status] || status : "暂无同步任务";
       const scope = job?.result?.retry || job?.payload?.retry || job?.payload;
-      if (scope?.stage) chip.textContent = (stageNames[scope.stage] || scope.stage) + "补采 · " + chip.textContent;
+      if (scope?.automatic) chip.textContent = "自动 · " + chip.textContent;
+      else if (scope?.stage) chip.textContent = (stageNames[scope.stage] || scope.stage) + "补采 · " + chip.textContent;
       $("stock-job-detail").hidden = !job?.job_id;
       progress.hidden = !active(job);
       let pieces = [];
@@ -172,6 +205,12 @@
       if (scope?.trade_date) pieces.unshift(marketDate(scope.trade_date));
       if (scope?.stage === "stock_basic" && scope.exchanges?.length) pieces.unshift(scope.exchanges.map(exchange => exchanges[exchange] || exchange).join("、"));
       if (scope?.stage === "calendar" && scope.start_date && scope.end_date) pieces.unshift(marketDate(scope.start_date) + " 至 " + marketDate(scope.end_date));
+      if (awaitingDaily()) {
+        chip.textContent = "等待当日日线";
+        chip.className = "chip neutral";
+        pieces = [marketDate(job.payload.priority_date), "数据源暂未返回记录，服务会自动重试。"];
+        reason = "";
+      }
       $("stock-job-note").textContent = pieces.join(" · ");
       renderStages();
       detail("stock-job-reason", reason);
@@ -209,7 +248,29 @@
     }
     function schedule() {
       clearTimeout(timer);
-      if (visible && !document.hidden && active(job)) timer = setTimeout(poll, 3500);
+      if (!visible || document.hidden) return;
+      if (active(job)) timer = setTimeout(poll, 3500);
+      else if (overview?.automation?.running) timer = setTimeout(checkSchedule, 5000);
+    }
+    async function checkSchedule() {
+      if (!visible || document.hidden) return;
+      const current = epoch;
+      try {
+        const data = await request("/stocks/automation", {scope:"stock-automation"});
+        if (current !== epoch || sending) return;
+        renderSchedule(data);
+        if (data.latest_job?.job_id !== job?.job_id || data.latest_job?.status !== job?.status) {
+          await readCoverage(current);
+          if (current === epoch && !active(job)) refreshChart();
+        }
+      } catch (error) {
+        if (current === epoch && error?.name !== "AbortError") {
+          $("stock-auto-state").textContent = "状态待确认";
+          $("stock-auto").dataset.state = "idle";
+        }
+      } finally {
+        if (current === epoch) schedule();
+      }
     }
     async function poll() {
       if (!visible || document.hidden || !active(job)) return;

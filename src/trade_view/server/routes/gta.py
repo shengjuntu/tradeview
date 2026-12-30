@@ -18,8 +18,7 @@ from trade_view.comtrade.services.secrets import (
     settings,
 )
 from trade_view.gta import client
-from trade_view.gta.locations import LOCATIONS
-from trade_view.server.routes.console import templates
+from trade_view.server.routes.console import render_console
 
 API = "/api/v1/gta"
 PRIVATE = {"Cache-Control": "no-store, private", "Referrer-Policy": "no-referrer"}
@@ -86,17 +85,7 @@ class Credential(BaseModel):
 @router.get("/gta", response_class=HTMLResponse, include_in_schema=False)
 @router.get("/gta/", response_class=HTMLResponse, include_in_schema=False)
 def page(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "gta.html",
-        {
-            "root": request.scope.get("root_path", "").rstrip("/"),
-            "login": bool(os.getenv("TRADE_VIEW_API_KEY")),
-            "places": LOCATIONS,
-            "types": {name: label for name, (label, _) in client.TYPES.items()},
-        },
-        headers=PRIVATE,
-    )
+    return render_console(request, "gta")
 
 
 @router.get(API + "/settings")

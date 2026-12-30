@@ -28,7 +28,7 @@
     collection: ["股票行情", "同步沪深北 A 股日线，查看本地行情。"],
     jobs: ["任务中心", "查看执行进度、失败明细和中断状态。"],
     data: ["数据浏览", "查询已存储的数据，核对字段、日期与来源。"],
-    comtrade: ["全球贸易采集", "UN Comtrade · 全部报告国和地区的月度 HS 贸易数据。"],
+    comtrade: ["全球贸易", "覆盖 UN Comtrade 全部报告国和地区，对照中国海关原表、贸易政策与关税变化。"],
     "hs-catalog": ["HS 目录与商品归类", "浏览商品分类、根据产品描述查找候选编码，并查看对应的贸易数据。"],
     commodities: ["商品观察", "按原始频率查看商品价格、基差和其他指标。历史日期显示 PriceDB 当前保存的修订值。"],
     settings: ["配置与诊断", "检查服务状态、凭据配置与存储位置。"],
@@ -683,14 +683,20 @@
     await loadManifests();
   }
   function loadStockDesk() {
-    if (!stockWorkbench) stockWorkbench = window.TradeViewStockWorkbench.create({request, openJob, refreshChart: refreshStockChart});
+    if (!stockWorkbench) stockWorkbench = window.TradeViewStockWorkbench.create({
+      request, openJob, refreshChart: refreshStockChart, setRealtime: rt => stockChart?.setRealtime?.(rt)
+    });
     const jobs = [stockWorkbench.refresh(), refreshStockChart(), stockDemand?.refresh(), stockFinance?.refresh(),
       request("/system/health", {scope: "health"}).then(setConnection),
     ];
     if ($("stock-advanced").open) jobs.push(loadAdvancedCollection());
     return Promise.all(jobs);
   }
-  let activeLocation;
+  let activeLocation, workspace;
+  function replaceLocation(href) {
+    window.history.replaceState(null, "", href);
+    activeLocation = location.href;
+  }
   function renderLocation() {
     if (activeLocation === location.href) return;
     activeLocation = location.href;
@@ -720,11 +726,24 @@
     return navigateConsole(url.href);
   }
 
+  function revealNavItem(button) {
+    if (!button) return;
+    // Mobile navigation scrolls horizontally. Keep the current module visible
+    // without scrolling the main document during a Back or Forward action.
+    const nav = button.parentElement;
+    if (nav.scrollWidth > nav.clientWidth) {
+      const item = button.getBoundingClientRect(), viewport = nav.getBoundingClientRect();
+      if (item.right > viewport.right) nav.scrollLeft += item.right - viewport.right;
+      else if (item.left < viewport.left) nav.scrollLeft += item.left - viewport.left;
+    }
+  }
+
   function selectPage(page) {
     if (!page || page === "stocks") page = "collection";
     if (!pages[page]) page = "overview";
-    if (state.page === "collection" && page !== "collection") { stockWorkbench?.leave(); stockDemand?.leave(); stockFinance?.leave(); }
+    if (state.page === "collection" && page !== "collection") { stockWorkbench?.leave(); stockChart?.pause?.(); stockDemand?.leave(); stockFinance?.leave(); }
     if (state.page === "comtrade" && page !== "comtrade") {
+      workspace?.leave();
       tradeAnalysis?.leave();
       chinaExports?.leave();
       tradeStats?.reset(true);
@@ -740,17 +759,11 @@
       const active = button.dataset.page === page; button.classList.toggle("active", active);
       if (!active) { button.removeAttribute("aria-current"); return; }
       button.setAttribute("aria-current", "page");
-      // Mobile navigation scrolls horizontally. Keep the current module visible
-      // without scrolling the main document during a Back or Forward action.
-      const nav = button.parentElement;
-      if (nav.scrollWidth > nav.clientWidth) {
-        const item = button.getBoundingClientRect(), viewport = nav.getBoundingClientRect();
-        if (item.right > viewport.right) nav.scrollLeft += item.right - viewport.right;
-        else if (item.left < viewport.left) nav.scrollLeft += item.left - viewport.left;
-      }
+      revealNavItem(button);
     });
     put("current-page-name", pages[page][0]); put("page-title", pages[page][0]); put("page-description", pages[page][1]);
-    document.title = `${pages[page][0]} · TradeView`;
+    const section = page === "comtrade" && ({tariffs:"关税历史", gta:"贸易政策 · GTA", customs:"中国海关原表"})[tradeView];
+    document.title = [section, pages[page][0], "TradeView"].filter(Boolean).join(" · ");
     clearTimeout(state.poll);
     return refresh({entering: true});
   }
@@ -766,7 +779,13 @@
       else if (state.page === "jobs") await loadJobs();
       else if (state.page === "settings") await loadDiagnostics();
       else if (state.page === "data") { updateUnits(); if (state.data.dataset) await queryData(); }
-      else if (state.page === "comtrade") await loadComtrade(!entering);
+      else if (state.page === "comtrade") {
+        const pending = loadComtrade(!entering);
+        if (entering) workspace?.restoreDraft();
+        if (workspace && (!state.health || !entering)) {
+          await Promise.all([pending, request("/system/health", {scope:"health"}).then(setConnection)]);
+        } else await pending;
+      }
       else if (state.page === "hs-catalog") {
         await Promise.all([
           entering ? window.TradeViewHS.enter() : window.TradeViewHS.refresh(),
@@ -1097,6 +1116,9 @@
     $("job-dialog").close(); schedulePoll();
   }
   function init() {
+    workspace = window.TradeWorkspace?.create({
+      consolePath, navigate:navigateConsole, replace:replaceLocation, readKey
+    });
     stockDemand = window.TradeViewStockDemand?.mount($("stock-on-demand"), request, openJob);
     stockFinance = window.TradeViewStockFinance?.mount($("stock-finance"), request, openJob);
     put("origin-label", location.host); put("connection-origin", location.origin);
@@ -1104,8 +1126,9 @@
     $("sync-date").value = localToday(); $("coverage-end").value = localToday(); $("specialized-end").value = localToday();
     const start = new Date(); start.setDate(start.getDate() - 90); start.setMinutes(start.getMinutes() - start.getTimezoneOffset());
     $("coverage-start").value = start.toISOString().slice(0, 10); $("specialized-start").value = start.toISOString().slice(0, 10);
-    document.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => navigateConsole(consolePath + "#" + button.dataset.page)));
+    document.querySelectorAll("[data-page]").forEach((button) => button.addEventListener("click", () => navigateConsole(button.dataset.page === "comtrade" && workspace ? workspace.home() : consolePath + "#" + button.dataset.page)));
     document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => navigateConsole(consolePath + "#" + button.dataset.go)));
+    window.addEventListener("resize", () => revealNavItem(document.querySelector(".nav-item.active")));
     window.addEventListener("hashchange", renderLocation);
     window.addEventListener("popstate", renderLocation);
     $("trade-hs-builder-link").addEventListener("click", (event) => followCatalogLink(event, event.currentTarget));
@@ -1181,7 +1204,7 @@
       catch (error) { showError(error, "job-detail-error"); } finally { $("cancel-job").disabled = false; }
     });
     document.addEventListener("visibilitychange", () => { if (document.hidden) {
-        clearTimeout(state.poll); leaveTradeSync(); stockWorkbench?.leave(); stockDemand?.leave(); stockFinance?.leave();
+        clearTimeout(state.poll); leaveTradeSync(); stockWorkbench?.leave(); stockChart?.pause?.(); stockDemand?.leave(); stockFinance?.leave();
         if (state.page === "hs-catalog") window.TradeViewHS.leave();
       } else refresh({entering: true}); });
     window.addEventListener("beforeunload", () => { if (state.page === "hs-catalog") window.TradeViewHS.leave(); leaveTradeSync(); state.controllers.forEach((controller) => controller.abort()); clearTimeout(state.poll); });
@@ -1302,8 +1325,9 @@
     $("ct-observation-next").disabled = true;
     put("ct-observation-coverage", "正在查询本地贸易记录…");
     put("ct-observation-page", "");
-    emptyRow(body, 10, "查询中…");
+    if (!body.children.length) emptyRow(body, 10, "查询中…");
     const { page, pageSize, filters } = tradeObservations;
+    if (tradeView === "observations") workspace?.record("observations",observationRoute());
     try {
       const result = await request("/comtrade/observations" + queryString({
         ...filters, page, page_size: pageSize,
@@ -1317,7 +1341,7 @@
       if (result.items.length) body.replaceChildren(...result.items.map(tradeObservationRow));
       else {
         const message = result.coverage?.files ? "已读取的文件中没有符合筛选条件的记录。"
-          : "所选范围暂无可读取的本地贸易明细，可在「采集台账」核对采集情况。";
+          : "所选范围暂无可读取的本地贸易明细，可在「持续同步」查看采集台账。";
         emptyRow(body, 10, message);
       }
       put("ct-observation-page", `第 ${page} / ${pages} 页 · 共 ${number(result.total)} 条`);
@@ -1334,8 +1358,13 @@
   function showTradeView(view) {
     if (tradeView === "analysis" && view !== "analysis") tradeAnalysis?.leave();
     if (tradeView === "china" && view !== "china") chinaExports?.leave();
-    if (tradeView === "observations" && view !== "observations") tradeStats?.reset(true);
+    if (tradeView === "observations" && view !== "observations") {
+      tradeStats?.reset(true);
+      state.controllers.get("ct-observations")?.abort();
+      state.controllers.get("ct-hs-catalog")?.abort();
+    }
     tradeView = view;
+    workspace?.show(view);
     if (view !== "ledger") leaveTradeSync();
     for (const name of ["observations", "ledger", "china", "analysis"]) {
       const active = name === view;
@@ -1386,7 +1415,18 @@
   }
 
   function submitTradeObservationFilters() {
-    if (applyTradeObservationFilters()) return setTradeView("observations");
+    if (!applyTradeObservationFilters()) return;
+    if (workspace) {
+      const href = consolePath + queryString(observationRoute()) + "#comtrade";
+      if (new URL(href, location.href).href !== location.href) return navigateConsole(href);
+    }
+    return setTradeView("observations");
+  }
+
+  function observationRoute() {
+    const {cmd_code,classification_code,...scope} = tradeObservations.filters;
+    return {trade_view:"observations", ...scope, hs_code:cmd_code, hs_version:classification_code,
+            page:tradeObservations.page > 1 ? tradeObservations.page : null};
   }
 
   function updateTradeHSBuilderLink() {
@@ -1404,6 +1444,8 @@
 
   function applyTradeQueryLink() {
     const parameters = new URLSearchParams(location.search);
+    const panel = parameters.get("trade_view");
+    if (workspace?.isPanel(panel)) return showTradeView(panel);
     if (parameters.get("trade_view") === "china") {
       showTradeView("china");
       return;
@@ -1412,7 +1454,6 @@
       showTradeView("analysis");
       return;
     }
-    showTradeView("ledger");
     const fields = {
       reporter_code: ["ct-obs-reporter", /^\d{1,4}$/],
       partner_code: ["ct-obs-partner", /^\d{1,4}$/],
@@ -1428,8 +1469,13 @@
         const value = parameters.get(key)?.toUpperCase() || "";
         $(id).value = pattern.test(value) ? (key.startsWith("period_") ? tradeMonth(value) : value) : "";
       }
-      if (applyTradeObservationFilters()) showTradeView("observations");
+      if (applyTradeObservationFilters()) {
+        const page = Number(parameters.get("page"));
+        tradeObservations.page = Number.isSafeInteger(page) && page > 0 ? page : 1;
+        return showTradeView("observations");
+      }
     } else updateTradeHSBuilderLink();
+    showTradeView("ledger");
   }
 
   function setTradeHSEditions(mode, selected) {
@@ -1584,17 +1630,26 @@
     availability: [["reporter_desc","报告国"],["period","月份"],["classification_code","HS 版本"],["api_classification","查询码"],["total_records","目录记录数"],["last_released","发布日期"]],
     files: [["task_id","任务"],["file_type","格式"],["path","文件"],["records","记录数"],["complete","完整标记"]]
   };
+  let tableGeneration = 0;
   async function loadTradeTable() {
+    const run = ++tableGeneration;
     const view = $("ct-view").value;
     const data = await request("/comtrade/" + view + queryString({page:tradePage,page_size:50}), {scope:"ct-table"});
+    if (run !== tableGeneration || view !== $("ct-view").value || !syncVisible()) return;
     const rows = view === "files" ? data : data.items;
     const columns = tradeColumns[view];
-    const heading = node("tr");
-    columns.forEach(([,label]) => heading.append(node("th",label)));
-    if (view === "files") heading.append(node("th","下载"));
-    if (view === "tasks") heading.append(node("th","贸易数据"));
-    $("ct-head").replaceChildren(heading);
-    const body = $("ct-rows"); body.replaceChildren();
+    const head = $("ct-head");
+    const headers = columns.map(([,label]) => label);
+    if (view === "files") headers.push("下载");
+    if (view === "tasks") headers.push("贸易数据");
+    if (head.dataset.view !== view) {
+      const heading = node("tr");
+      headers.forEach(label => heading.append(node("th",label)));
+      head.replaceChildren(heading);
+      head.dataset.view = view;
+    }
+    const body = $("ct-rows");
+    const rendered = [];
     rows.forEach(row => {
       const tr = node("tr");
       columns.forEach(([key]) => {
@@ -1620,9 +1675,10 @@
         td.append(button);
         tr.append(td);
       }
-      body.append(tr);
+      rendered.push(tr);
     });
-    if (!rows.length) emptyRow(body, heading.children.length, "暂无记录");
+    if (rows.length) body.replaceChildren(...rendered);
+    else emptyRow(body, headers.length, "暂无记录");
     const pages = view === "files" ? 1 : Math.max(1, Math.ceil(data.total / 50));
     put("ct-page",tradePage + " / " + pages);
     $("ct-prev").disabled = tradePage <= 1; $("ct-next").disabled = tradePage >= pages;
@@ -1927,6 +1983,7 @@
   }
 
   async function loadComtrade(force = false) {
+    if (workspace?.isPanel(tradeView)) return workspace.load(tradeView, force);
     if (tradeView === "analysis") return analysisController().load(new URLSearchParams(location.search), force);
     if (tradeView === "china") return chinaExportsController().load(new URLSearchParams(location.search), force);
     if (tradeView === "observations") return loadTradeObservations();
@@ -1963,6 +2020,7 @@
     });
     $("ct-show-observations").addEventListener("click", () => {
       if (tradeView === "analysis") return analysisController().observations();
+      if (workspace) return submitTradeObservationFilters();
       if (tradeView === "china") return navigateConsole(consolePath + "?trade_view=observations#comtrade");
       return setTradeView("observations").catch(showError);
     });

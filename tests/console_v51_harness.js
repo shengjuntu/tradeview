@@ -296,7 +296,15 @@ async function page(name){location.hash='#'+name;for(const fn of windowEvents.ha
   assert.equal(el('stock-total-rows').textContent,'9');
   assert.match(el('stock-issue-list').textContent,/2026-11-08.*other failed date/);
   assert.doesNotMatch(el('stock-issue-list').textContent,/2026-11-09/);
-  stockOverview.tushare_configured=false; await page('collection');
+  stockOverview.automation={running:true,enabled:true,publish_poll_seconds:30,last_check:'2026-11-10T15:00:30+08:00'};
+  stockOverview.latest_job={job_id:'afterclose',status:'failed',payload:{automatic:true,priority_date:'20261110'},
+    result:{empty_days:1,stages:[{stage:'daily',status:'failed'}]}};
+  stockOverview.retry_items=[{job_id:'afterclose',stage:'daily',trade_date:'20261110'}];
+  await page('collection');
+  assert.equal(el('stock-job-chip').textContent,'等待当日日线');
+  assert.match(el('stock-job-note').textContent,/自动重试/);
+  stockOverview.automation.running=false;
+  stockOverview.tushare_configured=false; await el('refresh-button').fire('click'); await flush();
   assert.equal(el('stock-sync-button').disabled,true);
   assert.match(el('stock-config-note').textContent,/TUSHARE_TOKEN/);
   assert.ok(chartRefreshes>1,'local charts remain viewable without token, refreshed after write');

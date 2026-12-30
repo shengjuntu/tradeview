@@ -31,6 +31,7 @@
     selectedUpload,
     selectedUploadYear,
     interval,
+    viewMode = "standard",
     loadNumber = 0,
     detailNumber = 0;
   const yearsBySource = new Map();
@@ -92,6 +93,23 @@
     $("analysisTab").setAttribute("aria-pressed", String(analyse));
     if (analyse && catalog) run(showVersions);
   }
+  function setViewMode(mode) {
+    viewMode = mode;
+    for (const [id, active] of [
+      ["standardMode", mode === "standard"],
+      ["rawMode", mode === "raw"],
+      ["detailMode", mode === "detail"],
+    ])
+      $(id).setAttribute("aria-pressed", String(active));
+    $("standardPanel").hidden = mode !== "standard";
+    $("rawPanel").hidden = mode !== "raw";
+    const showDetail = mode === "detail";
+    for (const id of ["processView", "worldView", "domesticView"])
+      $(id).hidden = showDetail ? $(id).dataset.hidden === "true" : true;
+    if (mode === "standard" && table && $("standardMatrix").children.length === 0)
+      $("standardHint").textContent = "点击“加载矩阵”查看标准化结果。";
+    if (mode === "raw" && table) run(loadRawPreview);
+  }
   async function getOriginal(v) {
     const url = URL.createObjectURL(
       await (await request("/versions/" + v.id + "/original")).blob(),
@@ -129,6 +147,51 @@
         (want && !row.dataset.types.split(" ").includes(want)) ||
         (row.dataset.manual === "yes" && !$("manualTables").checked);
     }
+  }
+  function selectedCollectionItems() {
+    return [...document.querySelectorAll('#coverage input[data-collect="true"]:checked')].map((input) => ({
+      key: input.dataset.key,
+      year: Number(input.dataset.year),
+    }));
+  }
+  function updateSelectionSummary() {
+    const count = selectedCollectionItems().length;
+    $("selectionSummary").textContent = count ? `已选择 ${count} 个采集任务` : "未选择采集任务";
+    $("batchFetch").disabled = count === 0;
+    const all = [...document.querySelectorAll('#coverage input[data-collect="true"]')];
+    $("selectAll").checked = all.length > 0 && all.every((input) => input.checked);
+    $("selectAllHeader").checked = $("selectAll").checked;
+  }
+  function refreshCollectionSummary() {
+    const sources = Object.values(catalog?.sources || {});
+    const versions = catalog?.versions || [];
+    const active = (catalog?.jobs || []).filter((job) => ["queued", "running"].includes(job.status)).length;
+    $("collectionSummary").replaceChildren(
+      metricCard("数据源", sources.length, "已登记"),
+      metricCard("已入库版本", versions.length, "保留原件"),
+      metricCard("运行中任务", active, active ? "正在采集或解析" : "当前空闲"),
+    );
+  }
+  function metricCard(label, value, note) {
+    const div = el("div");
+    div.className = "metric";
+    div.append(el("small", label), el("strong", String(value)), el("small", note));
+    return div;
+  }
+  async function batchFetch() {
+    const items = selectedCollectionItems();
+    if (!items.length) return;
+    const response = await (
+      await request("/sources/batch/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items }),
+      })
+    ).json();
+    const ok = response.submitted?.length || 0;
+    const failed = response.errors?.length || 0;
+    $("message").textContent = `已提交 ${ok} 个采集任务${failed ? `，${failed} 个未提交` : ""}`;
+    await refresh();
   }
   function guide(t) {
     const type =
@@ -301,7 +364,16 @@
             ? "可下载"
             : "待导入工作簿",
       );
-      const act = el("td");
+      const act = el("td"),
+        selectCell = el("td"),
+        collect = el("input");
+      collect.type = "checkbox";
+      collect.dataset.collect = "true";
+      collect.dataset.key = key;
+      collect.setAttribute("aria-label", s.label + " 采集");
+      collect.onchange = updateSelectionSummary;
+      selectCell.className = "check-col";
+      selectCell.append(collect);
       const byYear = Array.isArray(s.download_years);
       if (key === "icio-cn-2026")
         name.append(
@@ -390,6 +462,13 @@
           : v;
         local.hidden = !match;
         local.dataset.rev = match?.id || "";
+        collect.dataset.year = String(selectedYear());
+        collect.disabled = !s.urls.length || Boolean(match);
+        collect.title = collect.disabled
+          ? match
+            ? "该年份已经入库"
+            : "该来源需要手工导入原始工作簿"
+          : "选择后批量采集此年份";
         if (byYear) {
           if (s.year_pages)
             name.querySelector("a").href = s.year_pages[selectedYear()];
@@ -413,6 +492,9 @@
             selectedYear() +
             (match ? " 已入库" : available ? " 可下载" : " 可导入原表");
         }
+        const latest = catalog.sources[key].latest_import;
+        if (latest && !match)
+          state.textContent += " · 最近导入" + (latest.status === "success" ? "成功" : "失败");
       }
       setLocalVersion();
       act.append(local);
@@ -426,12 +508,14 @@
         cell.append(
           el("small", "已入库 " + years.size + " / " + s.years.length + " 期"),
         );
-        tr.append(name, cell, state, act);
-      } else tr.append(name, el("td", dates), state, act);
+        tr.append(selectCell, name, cell, state, act);
+      } else tr.append(selectCell, name, el("td", dates), state, act);
       rows.push(tr);
     }
     $("coverage").replaceChildren(...rows);
     filterSources();
+    refreshCollectionSummary();
+    updateSelectionSummary();
     list(
       $("jobs"),
       catalog.jobs
@@ -582,11 +666,18 @@
     guide(t);
     const processing = t.basis === "china_processing";
     $("processView").hidden = !processing;
+    $("processView").dataset.hidden = String(!processing);
     const world = t.basis === "world";
     $("domesticView").hidden = world || processing;
+    $("domesticView").dataset.hidden = String(world || processing);
     $("domesticIndustry").hidden = world || processing;
     $("worldView").hidden = !world;
-    if (processing) return openProcessing(t);
+    $("worldView").dataset.hidden = String(!world);
+    $("standardMode").disabled = processing;
+    if (processing) {
+      viewMode = "detail";
+      return openProcessing(t);
+    }
     if (world) {
       const v = catalog.versions.find((row) => row.id === t.revision);
       $("references").replaceChildren(
@@ -659,6 +750,7 @@
       setExportPartners();
       if ($("exportPanel").open) run(showExports);
       await showPartners();
+      setViewMode(viewMode);
       return;
     }
     $("metadata").textContent = [
@@ -731,6 +823,7 @@
     }
     drawMatrix(t);
     await details();
+    setViewMode(viewMode);
   }
   function drawMatrix(t) {
     const head = el("thead"),
@@ -1892,6 +1985,91 @@
           : []),
       );
   }
+  function renderGrid(target, columns, rows) {
+    const head = el("thead"), hr = el("tr"), body = el("tbody");
+    hr.append(...columns.map((column) => el("th", column)));
+    head.append(hr);
+    for (const row of rows) {
+      const tr = el("tr");
+      tr.append(...row.map((value) => el("td", value == null ? "" : String(value))));
+      body.append(tr);
+    }
+    target.replaceChildren(head, body);
+  }
+  function standardRows(data) {
+    return data.values.map((row, index) => [
+      data.rows[index]?.label || String(data.row_start + index),
+      ...row.map((value) => number(value)),
+    ]);
+  }
+  let standardNumber = 0;
+  async function showStandard() {
+    if (!table || $("standardMode").disabled) return;
+    const serial = ++standardNumber;
+    const size = Number($("standardPageSize").value) || 32;
+    const params = new URLSearchParams({
+      kind: $("standardKind").value,
+      row_start: $("standardRowStart").value || "0",
+      column_start: $("standardColumnStart").value || "0",
+      row_limit: String(size),
+      column_limit: String(size),
+    });
+    $("standardHint").textContent = "正在调用 pymrio 生成标准矩阵…";
+    try {
+      const data = await json(path() + "/standard?" + params);
+      if (serial !== standardNumber || !table) return;
+      const summary = data.summary;
+      $("standardSummary").replaceChildren(
+        metricCard("行业维度", summary.shape.industries, "标准 IOSystem"),
+        metricCard("最终需求列", summary.shape.final_demand, "保留原始分类"),
+        metricCard("总产出", number(summary.output_total), summary.unit),
+        metricCard("最大技术系数", summary.technical_coefficient_max.toFixed(4), "A 矩阵"),
+        metricCard("乘数范围", `${summary.multiplier_min.toFixed(3)} – ${summary.multiplier_max.toFixed(3)}`, "L 矩阵列和"),
+      );
+      const columns = ["供应行 / 使用列", ...data.columns.map((column) => column.label)];
+      renderGrid($("standardMatrix"), columns, standardRows(data));
+      const endRow = Math.min(data.shape[0], data.row_start + data.values.length);
+      const endColumn = Math.min(data.shape[1], data.column_start + (data.values[0]?.length || 0));
+      $("standardHint").textContent = `pymrio ${summary.backend.version} · ${data.matrix} · 显示行 ${data.row_start + 1}–${endRow}，列 ${data.column_start + 1}–${endColumn}，单位 ${data.unit}`;
+    } catch (error) {
+      if (serial === standardNumber) $("standardHint").textContent = error.message;
+    }
+  }
+  function setRawMembers(members, selected) {
+    const options = [["", members?.length ? "选择 ZIP 内的文件" : "当前文件无需选择"]];
+    for (const item of members || []) options.push([item.name, item.name + " · " + number(item.size) + " bytes"]);
+    setChoices($("rawMember"), options, selected || "");
+  }
+  function setRawSheets(sheets, selected) {
+    setChoices($("rawSheet"), [["", "默认工作表"], ...(sheets || []).map((sheet) => [sheet, sheet])], selected || "");
+  }
+  let rawNumber = 0;
+  async function loadRawPreview() {
+    if (!table) return;
+    const serial = ++rawNumber;
+    const params = new URLSearchParams({
+      offset: $("rawOffset").value || "0",
+      limit: $("rawLimit").value || "50",
+    });
+    if ($("rawMember").value) params.set("member", $("rawMember").value);
+    if ($("rawSheet").value) params.set("sheet", $("rawSheet").value);
+    $("rawHint").textContent = "正在读取原始文件预览…";
+    try {
+      const data = await json("/versions/" + table.revision + "/original/preview?" + params);
+      if (serial !== rawNumber) return;
+      setRawMembers(data.members, data.member);
+      setRawSheets(data.sheets, data.sheet);
+      if (!data.rows.length && data.members?.length) {
+        $("rawHint").textContent = "原件包含多个文件，请先选择 ZIP 内的文件。";
+        $("rawTable").replaceChildren();
+        return;
+      }
+      renderGrid($("rawTable"), data.columns, data.rows);
+      $("rawHint").textContent = `原件 ${data.filename}${data.member ? " · " + data.member : ""} · 第 ${data.offset + 1} 行起显示 ${data.rows.length} 行${data.has_more ? " · 还有更多" : ""}`;
+    } catch (error) {
+      if (serial === rawNumber) $("rawHint").textContent = error.message;
+    }
+  }
   $("upload").onchange = () =>
     run(async () => {
       const file = $("upload").files[0];
@@ -1912,6 +2090,21 @@
         : "原件已存在 · 版本 #" + response.revision;
       await refresh();
     });
+  $("batchFetch").onclick = () => run(batchFetch);
+  $("selectAvailable").onclick = () => {
+    for (const input of document.querySelectorAll('#coverage input[data-collect="true"]'))
+      input.checked = !input.disabled;
+    updateSelectionSummary();
+  };
+  for (const id of ["selectAll", "selectAllHeader"])
+    $(id).onchange = () => {
+      const checked = $(id).checked;
+      for (const input of document.querySelectorAll('#coverage input[data-collect="true"]'))
+        if (!input.disabled) input.checked = checked;
+      $("selectAll").checked = checked;
+      $("selectAllHeader").checked = checked;
+      updateSelectionSummary();
+    };
   $("authForm").onsubmit = (e) => {
     e.preventDefault();
     sessionStorage.setItem("tradeview_api_key", $("key").value);
@@ -1949,6 +2142,19 @@
   };
   $("linkagePanel").ontoggle = () => run(showLinkages);
   $("trendPanel").ontoggle = () => run(trend);
+  $("standardMode").onclick = () => setViewMode("standard");
+  $("rawMode").onclick = () => setViewMode("raw");
+  $("detailMode").onclick = () => setViewMode("detail");
+  $("standardLoad").onclick = () => run(showStandard);
+  $("rawLoad").onclick = () => run(loadRawPreview);
+  for (const id of ["standardKind", "standardRowStart", "standardColumnStart", "standardPageSize"])
+    $(id).onchange = () => {
+      if (viewMode === "standard") run(showStandard);
+    };
+  for (const id of ["rawMember", "rawSheet", "rawOffset", "rawLimit"])
+    $(id).onchange = () => {
+      if (viewMode === "raw" && $("rawMember").value) run(loadRawPreview);
+    };
   $("dataTab").onclick = () => tab(false);
   $("toData").onclick = () => tab(false);
   $("analysisTab").onclick = () => tab(true);

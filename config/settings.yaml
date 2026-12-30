@@ -1,6 +1,6 @@
 project:
   name: trade-view-server
-  version: 5.37.0
+  version: 5.39.0
 paths:
   data_dir: stock_data
   outputs_dir: outputs
@@ -65,6 +65,13 @@ server:
   base_url: http://127.0.0.1:8718
   timeout: 180
 collection:
+  stock_auto:
+    enabled: true
+    include_daily_basic: false
+    # Requires separate Tushare A-share daily RT access.
+    realtime: false
+    realtime_seconds: 5
+    publish_poll_seconds: 30
   token_env: TUSHARE_TOKEN
   request_interval: 0.3
   retries: 2

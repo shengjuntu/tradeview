@@ -1,21 +1,78 @@
-:root{--teal:#096f68;--ink:#1a2f3d;--line:#dce5ea;--sub:#526876;--blue:#526cb2;font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:#f3f6f8}
-*{box-sizing:border-box}[hidden]{display:none!important}body,h1,h2,p{margin:0}h1{font-size:29px}h2{font-size:19px;line-height:1.45}button,input,select{min-width:0;color:inherit;font:inherit;border-radius:7px;border:1px solid #cdd9de;background:white;padding:8px 10px;min-height:39px}input,select{display:block;width:100%;font-weight:400}button{font-weight:600;cursor:pointer;white-space:nowrap}button:disabled{opacity:.6;cursor:wait}button:hover:not(:disabled){border-color:var(--teal);color:var(--teal)}button.primary{color:white;background:var(--teal);border-color:var(--teal)}button.primary:hover:not(:disabled){background:#075d58;color:white}:focus-visible{outline:3px solid #86c3bf;outline-offset:2px}
-a{color:var(--teal);font-weight:600;text-decoration:none}a:hover{text-decoration:underline}header{background:white;border-bottom:1px solid var(--line)}
-nav,main{max-width:1230px;padding:0 28px;margin:auto}nav,.flex,.line,.actions,.examples,#legend,#links{display:flex;gap:12px;flex-wrap:wrap;align-items:center}nav{min-height:62px;padding-block:12px;font-size:13px;color:var(--sub)}.brand{font-size:18px;color:var(--ink);border-right:1px solid var(--line);padding-right:16px}nav a:last-child{margin-left:auto}
-.flex{justify-content:space-between}.hero{margin:25px 0 18px}.kicker{letter-spacing:.13em;font-size:11px;font-weight:750;color:var(--teal);margin-bottom:4px}
-.box{background:white;border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:16px;min-width:0}
-#query{display:grid;grid-template-columns:1.5fr 1.65fr .94fr .72fr .72fr 1.23fr;align-items:end;gap:10px 14px}
-label{font-size:13px;font-weight:600;display:grid;gap:5px;min-width:0}
-.line{align-items:end}.actions{grid-column:1/-1;justify-content:flex-end}
-.examples{gap:8px;margin:12px 0;color:var(--sub);font-size:13px}.examples button{white-space:normal;overflow-wrap:anywhere;color:var(--teal);padding:4px 9px;font-weight:500;background:#f1f8f7;min-height:30px;border-color:#d8eae8}
-.muted,#legend,footer,#caution,summary{font-size:13px;color:var(--sub);overflow-wrap:anywhere}#notice,#upload-status:not(:empty){padding:12px 14px;background:#e1f3f0;color:#095d52;border-radius:7px;margin:12px 0;overflow-wrap:anywhere}#notice.fail,#upload-status.fail{background:#fdefe9;color:#85331b}
-#series-info,#summary,#legend,#caution,#links{margin-top:12px}#caution{color:#845b1a;white-space:pre-wrap}#legend span:before{content:"";background:var(--bar);display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.scroll{overflow:auto;max-width:100%}#plot{margin-top:10px}#plot svg{width:100%;display:block;background:#fbfcfd}#plot text{font:12px Inter,"Segoe UI",sans-serif;fill:#4c6371}#plot text.rate{font-size:11px;fill:#1b3944;font-weight:600}
-details{margin-top:13px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--teal);font-weight:600}table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;font-size:13px;margin:12px 0;text-align:left}th,td{padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:270px;text-overflow:ellipsis;overflow:hidden}th{color:var(--sub);background:#f3f6f8;font-weight:550}
-#action-table td:nth-child(2),#action-table td:last-child{white-space:normal;overflow-wrap:anywhere;min-width:150px}#batches{width:auto;max-width:100%}#pages:not(:empty){margin-top:12px;align-items:center}
-#members,#parts{max-width:100%}.batch{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.batch span{flex:1;min-width:170px}footer{padding:10px 0 36px}
-dialog{width:min(815px,95%);border:1px solid var(--line);color:var(--ink);border-radius:14px;padding:22px;max-height:92vh}dialog::backdrop{background:#102a3d77}dialog p{margin:12px 0}dialog .line{margin-top:10px}#parts{flex:1 1 145px}#row{width:85px}.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}#mapping .cols:first-of-type{grid-template-columns:1fr 1fr}
-#query .examples{grid-column:1/-1;margin:2px 0}.search .muted{margin-top:12px}
-@media(min-width:1050px){.actions{grid-column:5/7;grid-row:2;align-self:center}#query .examples{grid-column:1/5;grid-row:2}}
-@media(max-width:1049px){#query{grid-template-columns:repeat(3,minmax(0,1fr))}.actions{justify-content:start}}
-@media(max-width:680px){nav,main{padding-inline:13px}nav{gap:8px;font-size:12px}nav span{display:none}.hero{margin:18px 0 12px}h1{font-size:23px}h2{font-size:17px}.box,dialog{padding:15px}.kicker{font-size:10px}#query,.cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}footer{font-size:12px}.actions button{flex:1}.actions{gap:8px}.hero button{font-size:12px;padding:6px}.line input{max-width:100%}.examples button{font-size:12px}}
+#trade-tariffs .flex, #trade-tariffs .line, #trade-tariffs .actions,
+#trade-tariffs .examples, .tf-controls, #tf-legend, #tf-links, #trade-tariffs .batch {
+  display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+}
+#trade-tariffs .flex,.tf-controls {justify-content:space-between}
+#trade-tariffs .line {align-items:end}
+#tf-query {display:grid;grid-template-columns:1.35fr 1.5fr .95fr 1.22fr 1.6fr;gap:14px;align-items:end}
+.tf-range {min-width:0;padding:0;border:none;display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin:0;color:var(--muted)}
+.tf-range legend {padding:0;margin:0 0 6px}
+#tf-query input[type=number] {appearance:textfield;padding-inline:6px;text-align:center;font-variant-numeric:tabular-nums}
+#tf-query input::-webkit-inner-spin-button {appearance:none}
+.tf-controls {grid-column:1/-1;margin-top:3px;gap:12px}
+#trade-tariffs .examples {gap:7px;color:var(--muted);font-size:12px}
+#trade-tariffs .examples button {font-size:12px;padding:5px 10px;background:#f1f6f7;color:#38606d;border:1px solid transparent;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+#trade-tariffs .examples button:hover,#trade-tariffs .examples button[aria-pressed=true] {color:var(--teal-dark);background:#e8f6f2;border-color:#bcdfd5}
+#tf-query-local {min-width:94px}
+#tf-notice,#tf-upload-status:not(:empty) {padding:10px 12px;color:#0b655e;background:#e8f7f3;border-radius:7px;font-size:13px;margin:12px 0 0;overflow-wrap:anywhere}
+#tf-notice.fail,#tf-upload-status.fail {color:#963d30;background:#fff0eb}
+#trade-tariffs h2 {margin:0;font-size:17px}
+#trade-tariffs h2 small {color:var(--muted);font-size:12px;font-weight:500;display:inline-block;margin-left:10px}
+#trade-tariffs .muted,#tf-caution,#tf-legend {font-size:13px;color:var(--muted);overflow-wrap:anywhere;margin:6px 0 0}
+#trade-tariffs :is(.muted,#tf-caution,#tf-legend,#tf-plot):empty {display:none}
+#tf-key,#tf-scope {font-variant-numeric:tabular-nums}
+#tf-summary {margin-top:14px}
+#tf-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:16px 0;padding:14px 18px;background:#f3f8f8;border-radius:9px}
+#tf-metrics span {font-size:12px;color:#526878}
+#tf-metrics strong {display:block;font-size:20px;line-height:1.35;font-weight:620;font-variant-numeric:tabular-nums}
+#tf-metrics div:first-child strong {color:var(--teal-dark)}
+#tf-legend span:before {content:"";background:var(--bar);display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#tf-legend small {margin-left:auto;font-size:12px}
+#tf-data .tf-empty {display:flex;align-items:center;justify-content:center;gap:16px;border:1px dashed #d4e4e6;background:#f8fbfc;padding:22px;border-radius:9px;margin-top:16px}
+.tf-empty strong {color:#355364;font-size:14px}
+.tf-empty svg {width:34px;height:34px;fill:none;stroke:var(--teal);stroke-width:2.5;stroke-linecap:round;flex:none}
+.tf-empty p {font-size:13px;color:var(--muted);margin:3px 0 0}
+#tf-plot {margin-top:8px;scrollbar-gutter:auto}
+#tf-plot svg {width:100%;display:block;max-height:300px}
+#tf-plot text {font:12px "Segoe UI",sans-serif;fill:#526473}
+#tf-plot text.rate {fill:#233e51;font-size:11px;font-weight:600}
+#trade-tariffs .scroll {overflow:auto}
+#tf-caution {white-space:pre-line;color:#865c22}
+#tf-observations {margin-top:15px;border-top:1px solid var(--line);padding-top:12px}
+#trade-tariffs summary {color:var(--teal-dark);font-weight:550;cursor:pointer}
+#trade-tariffs table {margin:12px 0 0;table-layout:fixed;min-width:930px}
+#trade-tariffs :is(th,td) {white-space:normal;overflow-wrap:anywhere}
+#trade-tariffs :is(#tf-observations,#tf-action-table) :is(td,th):nth-child(n+5) {text-align:right}
+#tf-action-table :is(td,th):last-child {width:22%;text-align:left}
+#tf-action-table :is(td,th):nth-child(2) {width:18%}
+#tf-batches {width:auto;max-width:100%}
+#tf-pages:not(:empty) {margin-top:12px;align-items:center}
+#tf-history {font-size:13px;padding-block:15px}
+#tf-recent {margin:14px 0}
+#trade-tariffs .batch {padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#trade-tariffs .batch span {flex:1;min-width:170px}
+#tf-importer {width:min(820px,94%);font-size:14px}
+#tf-importer p {margin:12px 0}
+#tf-importer .line {margin-top:10px}
+#tf-parts {flex:1 1 145px}
+#tf-row {width:86px}
+#tf-importer .cols {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:12px;margin:15px 0}
+#tf-importer #tf-sample {table-layout:auto}
+#tf-sample td {min-width:125px;max-width:280px}
+@media(max-width:1210px) {
+  #tf-query {grid-template-columns:1fr 1.08fr 1fr}
+  .tf-range {grid-column:span 2}
+  .tf-controls .actions {margin-left:auto}
+}
+@media(max-width:800px) {
+  #tf-query,#tf-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #tf-metrics strong {font-size:16px}
+  #trade-tariffs .examples span {display:none}
+  #trade-tariffs .actions {width:100%}
+  #trade-tariffs .actions button {flex:1}
+  #tf-open-import {padding:7px 10px}
+  #trade-tariffs .trade-shortcuts {flex:1;justify-content:space-between;gap:8px}
+  #tf-data .tf-empty {padding:16px 12px;gap:10px}
+  #trade-tariffs .tf-result .flex {align-items:start}
+  #trade-tariffs h2 small {display:block;margin-left:0}
+}

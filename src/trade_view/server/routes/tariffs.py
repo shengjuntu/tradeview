@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -25,7 +24,7 @@ from trade_view.comtrade.api.key_access import (
 from trade_view.comtrade.db.database import get_db
 from trade_view.tariffs import discovery, discovery_runtime, monitor, store, wits, wto
 
-from .console import templates
+from .console import render_console
 
 API = "/api/v1/tariffs"
 PRIVATE = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
@@ -68,17 +67,7 @@ class Options(BaseModel):
 @router.get("/tariffs", include_in_schema=False)
 @router.get("/tariffs/", include_in_schema=False)
 def page(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "tariffs.html",
-        {
-            "root": request.scope.get("root_path", "").rstrip("/"),
-            "markets": wits.MARKETS,
-            "portal": wto.PORTAL,
-            "login": bool(os.environ.get("TRADE_VIEW_API_KEY")),
-        },
-        headers=PRIVATE,
-    )
+    return render_console(request, "tariffs")
 
 
 @router.get(API + "/catalogue")

@@ -103,3 +103,17 @@
   .stock-quote-filters input[type=search] { flex: 1 1 125px; }
   .stock-quote-scroll th, .stock-quote-scroll td { padding-inline: 8px; }
 }
+
+.stock-auto {display:flex;align-items:flex-start;gap:14px;padding:13px 18px;margin:0 24px 12px;border:1px solid #d5eae5;border-radius:10px;background:#f2f9f7;color:#335b59;font-size:13px;line-height:1.55}
+.stock-auto strong {flex:none;color:var(--teal-dark);display:flex;align-items:center;gap:7px}
+.stock-auto strong:before {content:"";width:7px;height:7px;background:var(--teal);border-radius:50%}
+.stock-auto[data-state=idle] {background:#f5f7f9;border-color:var(--line)}
+.stock-auto[data-state=idle] strong:before {background:#a4aeb5}
+.stock-auto small {display:block;color:#567179;font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
+.stock-quote-scroll {scrollbar-gutter:stable}
+.stock-quote-scroll table {table-layout:fixed;min-width:880px;border-collapse:separate;border-spacing:0}
+.stock-quote-scroll th:first-child {width:17%}
+.stock-quote-scroll th:nth-last-child(-n+2) {width:16%}
+.stock-quote-scroll :is(td,th) {overflow-wrap:anywhere;white-space:normal}
+.stock-quote-scroll th {background:#f1f6f7}
+@media(max-width:650px){.stock-auto{flex-direction:column;gap:4px;padding:11px 12px;margin:0 14px 12px}}

@@ -5,14 +5,18 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
-from trade_view.collection.stock_sync import run_stock_sync, stock_sync_window
 from trade_view.collection.client import normalize_date
+from trade_view.collection.stock_sync import run_stock_sync, stock_sync_window
 from trade_view.server.jobs import ActiveJobConflict
-from trade_view.server.stock_retries import StockRetryRequest, retry_items, retry_payload
+from trade_view.server.stock_auto import JOB_TYPE
+from trade_view.server.stock_retries import (
+    StockRetryRequest,
+    retry_items,
+    retry_payload,
+)
 from trade_view.server.utils import job_response, ok_response
 
 router = APIRouter()
-JOB_TYPE = "stock_daily_sync"
 
 
 def _job_summary(job):
@@ -36,12 +40,31 @@ def overview(request: Request):
     return ok_response({
         **state.stock_read.overview(),
         "window": stock_sync_window(collection),
+        "automation": state.stock_auto.status(),
         "tushare_configured": collection.client.configured,
         "token_env": collection.settings.get("token_env", "TUSHARE_TOKEN"),
         "latest_job": _job_summary(jobs[-1]) if jobs else None,
         "last_full_job": _job_summary(jobs[0]) if jobs and not (jobs[0]["payload"] or {}).get("stage") else None,
         "retry_items": retry_items(jobs),
     })
+
+
+@router.get("/automation")
+def automation(request: Request):
+    """Cheap dashboard heartbeat without rescanning historical bars."""
+    state = request.app.state
+    latest = state.job_db.fetch_one(
+        "SELECT job_id,status FROM system_job WHERE job_type=? ORDER BY rowid DESC LIMIT 1", [JOB_TYPE],
+    )
+    return ok_response({"automation": state.stock_auto.status(), "latest_job": latest,
+                        "tushare_configured": state.collection_service.client.configured})
+
+
+@router.get("/realtime")
+def realtime(request: Request, q: str = Query("", max_length=100),
+             limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    # Read an in-memory snapshot. Dashboard reads never consume provider calls.
+    return ok_response(request.app.state.stock_auto.live.quotes(q, offset, limit))
 
 
 @router.get("/symbols")
@@ -99,7 +122,12 @@ def _submit(request, payload):
     manager = state.job_manager
     try:
         job_id = manager.submit(JOB_TYPE, payload, runner, reuse_active=True)
-    except ActiveJobConflict:
-        raise HTTPException(409, "已有其他范围的股票同步正在运行，请等待当前任务结束") from None
+    except ActiveJobConflict as exc:
+        # A manual click may arrive before the automatic run appears in the UI.
+        job_id = str(exc)
+        existing = (manager.get_job(job_id) or {}).get("payload") or {}
+        if (not existing.get("automatic") or payload.get("stage") or existing.get("stage")
+                or (payload.get("include_daily_basic") and not existing.get("include_daily_basic"))):
+            raise HTTPException(409, "已有其他范围的股票同步正在运行，请等待当前任务结束") from None
     job = manager.get_job(job_id)
     return job_response(job_id, JOB_TYPE, status=job["status"])

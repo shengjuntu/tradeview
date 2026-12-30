@@ -1,16 +1,14 @@
 (() => {
   "use strict";
-  const $ = id => document.getElementById(id);
-  const root = document.body.dataset.root;
-  const params = new URLSearchParams(location.search);
-  const loginName = "tradeview_api_key";
+  const $ = id => document.getElementById("gta-"+id);
+  const root = document.body.dataset.rootPath;
   const isoDay = t => new Date(t).toISOString().slice(0,10);
   const demoDay = isoDay(Date.now() + 8*3600000 - 180*86400000);
   const modeText = {missing:"尚未设置 GTA 密钥", environment:"由服务器环境变量提供", memory:"仅在本次服务进程中使用",
     unreadable:"无法解密当前密钥，请检查原加密配置", saved:"已在服务器加密保存"};
   let connected = false, selected = null, last = null, version = 0, searchId = 0, accountId = 0;
   let tradeKey = "";
-  try { tradeKey = sessionStorage.getItem(loginName) || ""; } catch (_) { /* Session storage is optional. */ }
+  let initialized = false, record;
 
   function node(tag, content, css) {
     const element = document.createElement(tag);
@@ -32,7 +30,7 @@
       const res = await fetch(root + "/api/v1/" + path, {method, headers, cache:"no-store",
         signal:control.signal, body:body === undefined ? undefined : JSON.stringify(body)});
       const value = await res.json().catch(() => null);
-      if (res.status === 401) throw new Error("请在数据源设置中输入正确的 TradeView 访问密钥。");
+      if (res.status === 401) throw new Error("请在控制台「连接设置」中填写 TradeView 访问密钥。");
       if (!res.ok || value == null) throw new Error(value?.error?.message || value?.detail || "无法读取数据，请检查服务。");
       return value.ok === true ? value.data : value;
     } catch (err) {
@@ -72,6 +70,7 @@
       $("kind").value = which === "auto" ? "tariff" : "export_tax";
       if (which === "auto") $("hs").value = "853690";
     }
+    rememberProduct();
     if (which) $("run").focus();
   }
   function showSettings() {
@@ -121,17 +120,9 @@
       return false;
     }
   }
-  $("login")?.form.addEventListener("submit",async e => {
-    e.preventDefault();
-    tradeKey = $("login").value.trim(); $("login").value = "";
-    if (await init()) {
-      try { sessionStorage.setItem(loginName,tradeKey); } catch (_) { /* Use memory only. */ }
-      reporters(); message("warning"); if (connected) $("settings").close();
-    }
-  });
   $("connect").onclick = showSettings;
   $("close").onclick = () => $("settings").close();
-  $("settings").onclose = () => { $("secret").value = ""; if ($("login")) $("login").value = ""; };
+  $("settings").onclose = () => { $("secret").value = ""; };
   $("credentials").onsubmit = async e => {
     e.preventDefault();
     $("verify").disabled = true;
@@ -164,6 +155,7 @@
       q.affected && "受影响方 "+$("target").selectedOptions[0].textContent].filter(Boolean).join("　");
   }
   async function run(query) {
+    rememberProduct();
     if (!connected) { showSettings(); return; }
     if (query.start > query.end) { message("error","开始日期应早于或等于结束日期。"); return; }
     const id = ++searchId, label = selectionLabel(query);
@@ -302,13 +294,36 @@
   }
   $("lag").textContent = "DEMO 曾实测约滞后 180 天。默认查到 "+demoDay+"，可改日期。收录日不等于宣布日，空结果不代表没有新政策。";
   dates();
-  if (/^\d{6}$/.test(params.get("hs_code"))) $("hs").value = params.get("hs_code");
-  if (/^H[0-6]$/.test(params.get("hs_version"))) $("edition").value = params.get("hs_version");
-  function updateTariffs(){
-    const code=selected && $("goods").value || $("hs").value.trim();
-    $("tariffs").href=root+"/tariffs/"+(/^[0-9]{6}$/.test(code)?"?hs_code="+code:"");
+  function rememberProduct() {
+    const code = $("hs").value.trim();
+    record?.({hs_code:/^\d{6}$/.test(code) ? code : "", hs_version:$("edition").value});
+    updateTariffs();
   }
-  for(const evt of ["pointerdown","click","focus","contextmenu"])$("tariffs").addEventListener(evt,updateTariffs);
-  updateTariffs();
-  init().then(ok => { if (ok) reporters(); });
+  function updateTariffs() {
+    const code = selected && $("goods").value || $("hs").value.trim();
+    const q = new URLSearchParams({hs_version:$("edition").value});
+    if (/^\d{6}$/.test(code)) q.set("hs_code",code);
+    $("tariffs").href = root + "/tariffs/?" + q;
+  }
+  for (const evt of ["pointerdown","click","focus","contextmenu"]) $("tariffs").addEventListener(evt,updateTariffs);
+  $("hs").addEventListener("change",rememberProduct);
+  $("edition").addEventListener("change",rememberProduct);
+  window.TradeGta = {
+    async enter(params, force, key, update) {
+      record = update;
+      const code = params.get("hs_code") || "";
+      if (/^\d{6}$/.test(code) && code !== $("hs").value) {
+        resetResults();
+        $("hs").value = code;
+      }
+      if (/^H[0-6]$/.test(params.get("hs_version"))) $("edition").value = params.get("hs_version");
+      updateTariffs();
+      if (!initialized || key !== tradeKey || force) {
+        if (tradeKey !== key) resetResults();
+        tradeKey = key;
+        initialized = await init();
+        if (initialized) return reporters();
+      }
+    }
+  };
 })();

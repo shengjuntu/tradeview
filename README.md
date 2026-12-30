@@ -66,19 +66,39 @@ The model holds input requirements per unit of output fixed. Individual exporter
 
 Compare the [underlying results by sector and year](examples/input-output/China-IOT-2002-2023.csv) or inspect the [calculation](src/trade_view/input_output/linkages.py). Sector codes can change meaning across editions. Check the [classification notes](docs/INPUT-OUTPUT.md) before comparing years.
 
+## Input-output workbench
+
+TradeView 5.40 adds a dedicated input-output workflow. Select several source-years and submit collection jobs together, inspect bounded previews of the archived original files, or open a standard matrix view for `Z`, `Y`, `A`, `L`, and `x`. The matrix summary reports dimensions, total output, coefficient range, and multiplier range before loading a window of cells.
+
+The standardization and Leontief calculations use [`pymrio`](https://github.com/IndEcol/pymrio) 0.8. TradeView keeps source-specific parsers, units, classifications, checksums, and validation rules around that common calculation layer. Install the optional group explicitly when working from a minimal environment.
+
+```sh
+python -m pip install -e ".[mrio]"
+```
+
+The first-stage API is documented in [the input-output guide](docs/INPUT-OUTPUT.md). Other trade modules remain separate while this workbench is being expanded with annual comparisons, curves, and additional MRIO applications.
+
 ## Data sources
 
-Choose a source for your question. The offline example above works independently of these connections.
+Open [Global Trade](http://127.0.0.1:8718/console#comtrade) (全球贸易) to switch between UN Comtrade, China Customs, Global Trade Alert and tariff history. Start with a six-digit HS code in the trade data or market analysis view, then follow it into policy or tariff research. Select markets in each source because their country codes differ.
+
+The tariff view reads local records first. Use **更新 WITS** to fetch rates or **导入 WTO–IMF 文件** to import changes. A dot marks a zero rate and a dash marks a missing observation. The year-over-year comparison requires two consecutive years with the same HS edition and rate type.
 
 | Source | What you can do | Getting started |
 | --- | --- | --- |
 | [UN Comtrade](docs/COMTRADE.md) | Collect monthly imports and exports, compare partners, and inspect product concentration and seasonality. | Configure a subscription key in the [trade console](http://127.0.0.1:8718/console#comtrade). |
-| [China Customs](docs/CUSTOMS-IMPORT.md) | Review monthly scope, currency, and revisions before archiving a table. | [Import](http://127.0.0.1:8718/customs/) a CSV or XLSX export. |
-| [WITS and WTO–IMF](docs/TARIFFS.md) | Compare annual tariffs across markets and review individual changes by implementation date. | [Query WITS](http://127.0.0.1:8718/tariffs/) on demand or supply a WTO–IMF file. |
-| [Global Trade Alert](docs/GTA.md) | Compare policy announcements with monthly trade around the announcement or implementation date. | Enter a GTA key in the [policy workspace](http://127.0.0.1:8718/gta/) or set `TRADE_VIEW_GTA_API_KEY`. |
+| [China Customs](docs/CUSTOMS-IMPORT.md) | Review monthly scope, currency, and revisions before archiving a table. | [Import](http://127.0.0.1:8718/console?trade_view=customs#comtrade) a CSV or XLSX export. |
+| [WITS and WTO–IMF](docs/TARIFFS.md) | Compare annual tariffs across markets and review individual changes by implementation date. | [Query WITS](http://127.0.0.1:8718/console?trade_view=tariffs#comtrade) on demand or supply a WTO–IMF file. |
+| [Global Trade Alert](docs/GTA.md) | Compare policy announcements with monthly trade around the announcement or implementation date. | Enter a GTA key in the [policy workspace](http://127.0.0.1:8718/console?trade_view=gta#comtrade) or set `TRADE_VIEW_GTA_API_KEY`. |
 | [Input-output tables](docs/INPUT-OUTPUT.md) | Estimate import content, trace value added, and compare production stages across economies. | Try the offline example above or import the bundled [Eurostat FIGARO 2020 archive](examples/input-output/FIGARO-2020.zip). |
 
 Optional modules cover Chinese equities, company filings, commodity prices, and overseas market indicators. Install the extras you need, for example `python -m pip install -e ".[tushare,prices,overseas]"`. Tushare collection reads `TUSHARE_TOKEN`.
+
+## Keep A-share data current
+
+With the Tushare extra installed and `TUSHARE_TOKEN` set, the server refreshes listed stocks and the trading calendar in the background. It checks for the current trading day’s daily bars from 15:00 Shanghai time. If the provider has yet to publish them, it retries about every 30 seconds until 17:00. An additional check at 17:05 picks up revisions to earlier batches. The browser can stay closed.
+
+Accounts with separate A-share daily RT access can set `collection.stock_auto.realtime` to `true` and restart the server. Intraday snapshots refresh about every five seconds during trading sessions and stay out of the historical candle store. See [automatic updates and permissions](docs/STOCK-AUTO.md) for intervals, optional indicators and status endpoints.
 
 ## Query monthly trade
 

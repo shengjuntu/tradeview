@@ -1,91 +1,75 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>贸易政策 · TradeView</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ root }}/static/gta.css?v=5340">
-  <script src="{{ root }}/static/gta.js?v=5350" defer></script>
-</head>
-<body data-root="{{ root }}">
-  <header><nav>
-    <a class="brand" href="{{ root }}/console#comtrade"><span aria-hidden="true">↖</span> TradeView</a>
-    <span class="crumb">全球贸易 / 贸易政策</span>
-    <a id="tariffs" href="{{ root }}/tariffs/">关税历史 ↗</a>
-    <button id="connect" type="button"><span class="dot" id="dot"></span>数据源设置</button>
-  </nav></header>
-  <main>
-    <div class="heading">
-      <div><p class="eyebrow">GLOBAL TRADE ALERT</p><h1>贸易政策历史</h1></div>
-      <div class="usage"><span id="balance" role="status">正在读取本机设置</span>
-        <button type="button" id="usage" disabled>查询额度</button></div>
+<section id="trade-gta" class="trade-panel" aria-label="贸易政策 GTA" hidden>
+    <div class="trade-title">
+      <h2>政策查询</h2>
+      <div class="usage"><span id="gta-balance" role="status">正在读取本机设置</span>
+        <button type="button" id="gta-usage" disabled>查询额度</button>
+        <button id="gta-connect" type="button"><span class="dot" id="gta-dot"></span>数据源设置</button></div>
     </div>
     <section class="box">
-      <form id="filters">
-        <label>商品 HS6<input id="hs" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="全部商品" title="请输入六位 HS 编码"></label>
-        <label>措施类型<select id="kind">{% for key, title in types.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
+      <form id="gta-filters">
+        <label>商品 HS6<input id="gta-hs" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="全部商品" title="请输入六位 HS 编码"></label>
+        <label>措施类型<select id="gta-kind">{% for key, title in types.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select></label>
         {% for k, label in [('issuer','实施方'),('target','受影响方')] %}
-        <label>{{ label }}<select id="{{ k }}"><option value="">全部经济体</option>
+        <label>{{ label }}<select id="gta-{{ k }}"><option value="">全部经济体</option>
         {% for i in [156,840,699,392,410,76,276,826,704,124] %}<option value="{{ i }}">{{ places[i] }} · {{ i }}</option>{% endfor %}
         <optgroup label="按 GTA 编号">{% for i, place in places.items() if i not in [156,840,699,392,410,76,276,826,704,124] %}<option value="{{ i }}">{{ place }} · {{ i }}</option>{% endfor %}</optgroup></select></label>
         {% endfor %}
-        <label>宣布日期从<input type="date" id="start" required></label>
-        <label>至<input type="date" id="end" required></label>
-        <label>按宣布日期<select id="order"><option value="newest">从新到旧</option><option value="oldest">从旧到新</option></select></label>
-        <div class="buttons"><button type="button" id="clear">重置</button><button type="submit" class="primary" id="run">查询政策</button></div>
+        <label>宣布日期从<input type="date" id="gta-start" required></label>
+        <label>至<input type="date" id="gta-end" required></label>
+        <label>按宣布日期<select id="gta-order"><option value="newest">从新到旧</option><option value="oldest">从旧到新</option></select></label>
+        <div class="buttons"><button type="button" id="gta-clear">重置</button><button type="submit" class="primary" id="gta-run">查询政策</button></div>
       </form>
-      <div class="note"><strong>数据时效</strong><span id="lag"></span></div>
+      <div class="note"><strong>数据时效</strong><span id="gta-lag"></span><a id="gta-tariffs" href="{{ root_path }}/tariffs/">查看关税历史 →</a></div>
     </section>
-    <p role="alert" class="error" id="error" hidden></p>
-    <section class="explore" id="intro">
-      <h2 id="intro-title">从一件商品开始</h2>
-      <p id="intro-copy">按政策宣布日查找历史记录。选择示例可填入查询条件，点击查询后才消耗 GTA 记录额度。</p>
+    <p role="alert" class="error" id="gta-error" hidden></p>
+    <section class="explore" id="gta-intro">
+      <h2 id="gta-intro-title">从一件商品开始</h2>
+      <p id="gta-intro-copy">按政策宣布日查找历史记录。选择示例可填入查询条件，点击查询后才消耗 GTA 记录额度。</p>
       <div class="examples">
-        <button id="example-tax" type="button"><b>印度 · 柴油出口税</b><span>2026 年 6 月　↗</span></button>
-        <button id="example-auto" type="button"><b>巴西 · 汽车零件进口关税</b><span>HS 853690　↗</span></button>
-        <button id="example-soy" type="button"><b>大豆 · 各经济体措施</b><span>HS 120190　↗</span></button>
+        <button id="gta-example-tax" type="button"><b>印度 · 柴油出口税</b><span>2026 年 6 月　↗</span></button>
+        <button id="gta-example-auto" type="button"><b>巴西 · 汽车零件进口关税</b><span>HS 853690　↗</span></button>
+        <button id="gta-example-soy" type="button"><b>大豆 · 各经济体措施</b><span>HS 120190　↗</span></button>
       </div>
     </section>
-    <section id="results" hidden>
-      <div class="results-head"><h2 id="summary" aria-live="polite"></h2>
-        <div class="buttons"><button type="button" id="prev">上一页</button><button type="button" id="next">下一页</button></div>
+    <section id="gta-results" hidden>
+      <div class="results-head"><h2 id="gta-summary" aria-live="polite"></h2>
+        <div class="buttons"><button type="button" id="gta-prev">上一页</button><button type="button" id="gta-next">下一页</button></div>
       </div>
-      <p class="muted" id="applied"></p>
-      <div class="split"><div id="timeline" aria-label="政策列表"></div>
-      <article id="detail" class="box" hidden>
-        <div id="facts"></div>
-        <section id="compare">
+      <p class="muted" id="gta-applied"></p>
+      <div class="split"><div id="gta-timeline" aria-label="政策列表"></div>
+      <article id="gta-detail" class="box" hidden>
+        <div id="gta-facts"></div>
+        <section id="gta-compare">
           <h3>政策前后的贸易额</h3>
           <p class="muted">对照本地 UN Comtrade 月度数据。请核对 HS 版本和报告方，金额变化不能单独证明政策效果。</p>
-          <form id="trend">
-            <label class="wide">受影响商品<select id="goods"></select></label>
-            <label>报告方<select id="reporter"><option value="156">中国 · 156</option></select></label>
-            <label>对全球贸易流向<select id="flow"><option value="X">出口</option><option value="M">进口</option></select></label>
-            <label>贸易数据 HS 版本<select id="edition">
+          <form id="gta-trend">
+            <label class="wide">受影响商品<select id="gta-goods"></select></label>
+            <label>报告方<select id="gta-reporter"><option value="156">中国 · 156</option></select></label>
+            <label>对全球贸易流向<select id="gta-flow"><option value="X">出口</option><option value="M">进口</option></select></label>
+            <label>贸易数据 HS 版本<select id="gta-edition">
               {% for y in [2022,2017,2012,2007,2002,1996,1988] %}<option value="H{{ 6-loop.index0 }}">H{{ 6-loop.index0 }} · {{ y }}</option>{% endfor %}
             </select></label>
-            <label>对照月份<select id="anchor"><option value="implemented">生效月</option><option value="announced">宣布月</option></select></label>
-            <div class="wide buttons"><button type="submit" id="plot" class="primary">查看前后 3 个月</button><a id="market">产品市场分析 ↗</a><a id="records">月度明细 ↗</a></div>
+            <label>对照月份<select id="gta-anchor"><option value="implemented">生效月</option><option value="announced">宣布月</option></select></label>
+            <div class="wide buttons"><button type="submit" id="gta-plot" class="primary">查看前后 3 个月</button><a id="gta-market">产品市场分析 →</a><a id="gta-records">月度明细 →</a></div>
           </form>
-          <div id="chart" aria-live="polite"></div>
+          <div id="gta-chart" aria-live="polite"></div>
         </section>
       </article></div>
     </section>
     <footer>政策来源 <a href="https://globaltradealert.org/" target="_blank" rel="noopener noreferrer">Global Trade Alert ↗</a> · 记录按单项措施列出。同一政府文件可含多项措施。受影响方可能由 GTA 推断，请以主管部门原文为准。</footer>
-  </main>
-  <dialog id="settings" aria-labelledby="dialog-title">
-    <div class="results-head"><h2 id="dialog-title">数据源设置</h2><button id="close">关闭</button></div>
-    {% if login %}<form id="signin"><label>TradeView 访问密钥<input id="login" type="password" autocomplete="off"></label><button>连接 TradeView</button></form>{% endif %}
-    <p id="key-state" class="muted"></p>
-    <form id="credentials">
-      <label>GTA API Key<input id="secret" type="password" required autocomplete="off" maxlength="512" placeholder="粘贴新的 GTA 密钥"></label>
-      <label class="check"><input id="save" type="checkbox">加密保存到服务器</label>
-      <p id="storage" class="muted"></p>
-      <button class="primary" id="verify">验证并使用</button>
+
+  <dialog id="gta-settings" aria-labelledby="gta-dialog-title">
+    <div class="results-head"><h2 id="gta-dialog-title">数据源设置</h2><button id="gta-close">关闭</button></div>
+    <p id="gta-key-state" class="muted"></p>
+    <form id="gta-credentials">
+      <label>GTA API Key<input id="gta-secret" type="password" required autocomplete="off" maxlength="512" placeholder="粘贴新的 GTA 密钥"></label>
+      <label class="check"><input id="gta-save" type="checkbox">加密保存到服务器</label>
+      <p id="gta-storage" class="muted"></p>
+      <button class="primary" id="gta-verify">验证并使用</button>
     </form>
-    <button type="button" id="forget" hidden>移除当前密钥</button>
-    <p id="warning" role="alert" class="error" hidden></p>
+    <button type="button" id="gta-forget" hidden>移除当前密钥</button>
+    <p id="gta-warning" role="alert" class="error" hidden></p>
     <p class="muted">密钥用于此 TradeView 服务。建议仅在本机或受保护的 HTTPS 服务上配置。<a href="https://globaltradealert.org/api-access" target="_blank" rel="noopener noreferrer">申请 GTA 密钥 ↗</a></p>
   </dialog>
-</body></html>
+
+</section>

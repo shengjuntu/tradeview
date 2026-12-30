@@ -3,11 +3,12 @@ from tempfile import TemporaryFile
 from urllib.parse import quote, unquote
 from zipfile import BadZipFile
 
+import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
-from trade_view.input_output import export_value, nbs, processing, production
+from trade_view.input_output import export_value, nbs, processing, production, raw_preview
 from trade_view.input_output.analysis import import_share, matrix, sector
 from trade_view.input_output.catalog import (
     ANNUAL_FILES,
@@ -16,6 +17,8 @@ from trade_view.input_output.catalog import (
     default_year,
 )
 from trade_view.input_output.linkages import InsufficientData, analyse
+from trade_view.input_output import pymrio_adapter
+from trade_view.input_output import world
 from trade_view.input_output.store import Store, download, file_limit
 from trade_view.server.jobs import ActiveJobConflict
 
@@ -55,6 +58,7 @@ def page(request: Request):
 def catalog(request: Request):
     data = store(request).catalog()
     jobs = request.app.state.job_manager
+    all_jobs = jobs.list_jobs(limit=1000)
     data["jobs"] = [
         {
             k: r.get(k)
@@ -68,15 +72,26 @@ def catalog(request: Request):
                 "payload",
             )
         }
-        for key, s in SOURCES.items()
-        if s.urls
-        for r in jobs.list_jobs(job_type="iot_" + key, limit=3)
+        for r in all_jobs
+        if str(r.get("job_type", "")).startswith("iot_")
     ]
+    latest_jobs = {}
+    for job in data["jobs"]:
+        key = job["job_type"][4:]
+        year = (job.get("payload") or {}).get("year")
+        latest_jobs[(key, year)] = job
+    for key, source in data["sources"].items():
+        source["latest_import"] = data.get("latest_imports", {}).get(key)
+        source["jobs"] = {
+            str(year): latest_jobs[(key, year)]
+            for year in source.get("years", [])
+            if (key, year) in latest_jobs
+        }
+        source["pymrio"] = pymrio_adapter.backend_info()
     return data
 
 
-@router.post(API + "/sources/{key}/fetch", status_code=202)
-def fetch(key: str, request: Request, year: int | None = None):
+def _submit_fetch_job(key: str, request: Request, year: int | None = None):
     source = source_for(key)
     if year is None:
         year = default_year(key)
@@ -110,7 +125,7 @@ def fetch(key: str, request: Request, year: int | None = None):
         )
 
     try:
-        jid = request.app.state.job_manager.submit(
+        return request.app.state.job_manager.submit(
             "iot_" + key,
             {"year": year} if key in ANNUAL_FILES else {},
             runner,
@@ -118,7 +133,35 @@ def fetch(key: str, request: Request, year: int | None = None):
         )
     except ActiveJobConflict as exc:
         raise HTTPException(409, "该来源正在下载另一年份，完成后可继续采集") from exc
-    return {"job_id": jid}
+
+
+@router.post(API + "/sources/batch/fetch", status_code=202)
+async def batch_fetch(request: Request):
+    """Submit several source/year downloads from one collection action."""
+    try:
+        body = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, "批量采集请求必须是 JSON") from exc
+    items = body.get("items") if isinstance(body, dict) else None
+    if not isinstance(items, list) or not items or len(items) > 50:
+        raise HTTPException(422, "items 需要是 1 到 50 项的列表")
+    submitted, errors = [], []
+    for item in items:
+        if not isinstance(item, dict) or not item.get("key"):
+            errors.append({"item": item, "message": "缺少数据源 key"})
+            continue
+        key = str(item["key"])
+        try:
+            year = int(item["year"]) if item.get("year") is not None else None
+            submitted.append({"key": key, "year": year or default_year(key), "job_id": _submit_fetch_job(key, request, year)})
+        except (HTTPException, ValueError) as exc:
+            errors.append({"key": key, "year": item.get("year"), "message": getattr(exc, "detail", str(exc))})
+    return {"submitted": submitted, "errors": errors}
+
+
+@router.post(API + "/sources/{key}/fetch", status_code=202)
+def fetch(key: str, request: Request, year: int | None = None):
+    return {"job_id": _submit_fetch_job(key, request, year)}
 
 
 @router.post(API + "/sources/{key}/import")
@@ -175,6 +218,86 @@ def original(rev: int, request: Request):
             + quote(Path(name).name)
         },
     )
+
+
+@router.get(API + "/versions/{rev}/original/preview")
+def original_preview(
+    rev: int,
+    request: Request,
+    member: str | None = None,
+    sheet: str | None = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+):
+    try:
+        name, payload = store(request).raw(rev)
+        return raw_preview.preview(
+            name,
+            payload,
+            member=member,
+            sheet=sheet,
+            offset=offset,
+            limit=limit,
+        )
+    except (KeyError, ValueError, BadZipFile, OSError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _standard_context(rev: int, year: int, request: Request):
+    database = store(request)
+    table = annual(request, rev, year)
+    if table.get("basis") == "china_processing":
+        raise HTTPException(409, "中国出口加工分拆表暂不生成通用标准矩阵")
+    accounts = None
+    if table.get("basis") == "world":
+        try:
+            _, raw = database.raw(rev)
+            accounts = world.read_accounts(table["source"], raw, year)
+        except (ValueError, KeyError, OSError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+    try:
+        system, labels = pymrio_adapter.system_for(
+            table, cache_key=(str(database.path), rev, year), accounts=accounts
+        )
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except (ValueError, KeyError, TypeError, np.linalg.LinAlgError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return database, table, system, labels
+
+
+@router.get(API + "/versions/{rev}/{year}/standard")
+def standard_matrix(
+    rev: int,
+    year: int,
+    request: Request,
+    kind: str = Query(default="A", pattern="^(Z|Y|A|L|x)$"),
+    row_start: int = Query(default=0, ge=0),
+    column_start: int = Query(default=0, ge=0),
+    row_limit: int = Query(default=32, ge=1, le=128),
+    column_limit: int = Query(default=32, ge=1, le=128),
+):
+    _, table, system, labels = _standard_context(rev, year, request)
+    try:
+        result = pymrio_adapter.matrix_window(
+            system,
+            labels,
+            kind,
+            row_start,
+            column_start,
+            row_limit,
+            column_limit,
+        )
+        result["summary"] = pymrio_adapter.summary(system, labels, table)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {
+        "revision": rev,
+        "year": year,
+        "source": table.get("source"),
+        "classification": table.get("classification"),
+        **result,
+    }
 
 
 @router.get(API + "/versions/{rev}/{year}")

@@ -91,14 +91,27 @@
     const limit = 30;
     let day = "", offset = 0, seq = 0, timer, visible = false, choices = [];
 
+    let realtime = false, interval = 5000, opted = false, paused = false;
+    function setRealtime(rt) {
+      const enabled = !!rt.enabled;
+      interval = (rt.interval_seconds || 5) * 1000;
+      const changed = enabled !== realtime;
+      realtime = enabled;
+      if (!opted && rt.fresh && realtime && day === "" && !offset && !text.value.trim()) {
+        day = "rt"; offset = 0; renderDates(); load();
+      } else if (changed) {
+        if (!realtime && day === "rt") { day = ""; load(); }
+        renderDates();
+      }
+    }
     function renderDates() {
       const option = (value, label) => {
         const el = element("option", "", label);
         el.value = value;
         return el;
       };
-      const recent = [...new Set([...(day ? [day] : []), ...choices])].sort().reverse();
-      dates.replaceChildren(option("", "最近入库交易日"), ...recent.map(d => option(d, displayDate(d))), option("custom", "选择其他日期…"));
+      const recent = [...new Set([...(day && day !== "rt" ? [day] : []), ...choices])].sort().reverse();
+      dates.replaceChildren(...(realtime ? [option("rt","盘中快照 · RT")] : []), option("", "最近入库交易日"), ...recent.map(d => option(d, displayDate(d))), option("custom", "选择其他日期…"));
       dates.value = day;
       chooseDate.hidden = true;
     }
@@ -109,30 +122,47 @@
     }
     async function load() {
       clearTimeout(timer);
-      if (!visible) return;
+      if (!visible || paused) return;
+      const live = day === "rt";
       const requestId = ++seq;
-      reset("正在读取本地行情…");
+      if (!live || !body.children.length) reset(live ? "正在读取盘中快照…" : "正在读取本地行情…");
       try {
         const params = new URLSearchParams({q: text.value.trim(), offset: String(offset), limit: String(limit)});
-        if (day) params.set("trade_date", day);
-        const data = await request("/stocks/quotes?" + params, {scope: "stock-quotes"});
+        if (day && !live) params.set("trade_date", day);
+        const data = await request((live ? "/stocks/realtime?" : "/stocks/quotes?") + params, {scope: "stock-quotes"});
         if (requestId !== seq) return;
-        choices = data.dates || [];
+        retry.hidden = true;
+        title.textContent = live ? "盘中行情" : "每日行情";
+        tr.children[4].textContent = live ? "最新价" : "收盘";
+        table.setAttribute("aria-label", live ? "盘中实时快照" : "已入库股票日行情");
+        if (!live) choices = data.dates || [];
+        if (live && !data.realtime?.fresh) {
+          if (!opted) {
+            day = ""; offset = 0; renderDates();
+            return load();
+          }
+          const message = data.realtime?.message || "等待获取行情";
+          reset(message + "。可切换到最近入库交易日查看收盘数据。");
+          return;
+        }
         warning.textContent = (data.warnings || []).join(" ");
         warning.hidden = !warning.textContent;
-        renderDates();
+        if (!live) renderDates();
         const total = Number(data.total) || 0;
         if (offset && offset >= total) {
           offset = total ? Math.floor((total - 1) / limit) * limit : 0;
           return load();
         }
-        const prefix = data.trade_date ? (day ? "" : "最近入库 ") + displayDate(data.trade_date) + " · " : "";
+        const prefix = live ? "服务器采样 " + data.realtime.snapshot_at.slice(11,19) +
+          "（北京时间） · 未收盘 · " : data.trade_date ? (day ? "" : "最近入库 ") + displayDate(data.trade_date) + " · " : "";
         if (!total) {
+          reset("");
           status.textContent = prefix + (text.value.trim() ? "没有匹配的股票。" : (day ? "这一天没有已入库的行情。" : "采集库暂无日行情。完成同步后，股票会显示在这里。"));
           return;
         }
-        status.textContent = prefix + (text.value.trim() ? "匹配 " : "已入库 ") + displayNumber(total) + " 只股票";
+        status.textContent = prefix + (text.value.trim() ? "匹配 " : live ? "快照 " : "已入库 ") + displayNumber(total) + " 只股票";
         tr.children[6].textContent = "成交量（" + unitLabel(data.volume_unit) + "）";
+        const rows = [];
         for (const quote of data.items) {
           const row = element("tr");
           const identity = element("td");
@@ -148,8 +178,10 @@
           row.append(element("td", pct > 0 ? "stock-quote-rise" : pct < 0 ? "stock-quote-fall" : "", change));
           row.append(element("td", "", displayNumber(quote.volume)), element("td", "", displayNumber(quote.amount)));
           row.addEventListener("click", () => openChart(quote));
-          body.append(row);
+          if (live && quote.trade_time) row.title = "源交易时间 " + quote.trade_time;
+          rows.push(row);
         }
+        body.replaceChildren(...rows);
         scroll.hidden = false;
         const pages = Math.ceil(total / limit);
         nav.hidden = pages <= 1;
@@ -158,8 +190,11 @@
         pageText.textContent = "第 " + (Math.floor(offset / limit) + 1) + " / " + pages + " 页";
       } catch (err) {
         if (requestId !== seq) return;
+        if (live) reset("");
         status.textContent = "行情列表读取失败。" + (err.message || "请稍后重试。");
         retry.hidden = false;
+      } finally {
+        if (requestId === seq && visible && !paused && live) timer = setTimeout(load, interval);
       }
     }
     function filter(delay) {
@@ -173,9 +208,11 @@
     text.addEventListener("compositionend", () => filter(0));
     text.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) filter(0); });
     dates.addEventListener("change", () => {
+      opted = true;
+      if (dates.value === "custom") { ++seq; clearTimeout(timer); }
       chooseDate.hidden = dates.value !== "custom";
       if (!chooseDate.hidden) {
-        chooseDate.value = day ? displayDate(day) : "";
+        chooseDate.value = day && day !== "rt" ? displayDate(day) : "";
         chooseDate.focus();
         return;
       }
@@ -193,7 +230,9 @@
     renderDates();
     function show() { visible = true; panel.hidden = false; return load(); }
     function hide() { visible = false; panel.hidden = true; seq++; clearTimeout(timer); }
-    return {panel, show, hide, load, history};
+    function pause() { paused = true; seq++; clearTimeout(timer); }
+    function resume() { paused = false; }
+    return {panel, show, hide, load, history, setRealtime, pause, resume};
   }
 
   function mount(container, request) {
@@ -455,6 +494,7 @@
       quotes.history.focus({preventScroll: true});
     });
     function refresh() {
+      quotes.resume();
       if (chartPanel.hidden) return quotes.load();
       if (selected) return loadBars();
       if (!popup.hidden) search(0);
@@ -558,7 +598,7 @@
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(onResize).observe(plot);
     else window.addEventListener("resize", onResize);
     quotes.show();
-    return {refresh};
+    return {refresh, setRealtime:quotes.setRealtime, pause:quotes.pause};
   }
 
   window.TradeViewStockChart = {mount};

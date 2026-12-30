@@ -109,10 +109,11 @@ class TushareClient:
         text = re.sub(r'(?i)(token|api[_-]?key|authorization)\s*[:=]\s*[^\s,;\}"\']+', r'\1=[REDACTED]', text)
         return text[:1000]
 
-    def _sdk(self, quarterly=False):
+    def _sdk(self, quarterly=False, realtime=False):
         if self._injected is not None:
             return self._injected
-        client = getattr(self._local, 'quarterly_sdk', None) if quarterly else self._client
+        slot = 'rt_sdk' if realtime else 'quarterly_sdk'
+        client = getattr(self._local, slot, None) if quarterly or realtime else self._client
         if client is None:
             if not self._token:
                 raise CollectionError('Tushare token is not configured; set the configured token environment variable on the server')
@@ -123,9 +124,11 @@ class TushareClient:
             timeout = float(self.settings.get('timeout', 30))
             if quarterly:
                 timeout = max(1., min(120., float(self.settings.get('quarterly_timeout', timeout))))
+            if realtime:
+                timeout = max(1., min(timeout, 8.))
             client = ts.pro_api(self._token, timeout=timeout)
-            if quarterly:
-                self._local.quarterly_sdk = client
+            if quarterly or realtime:
+                setattr(self._local, slot, client)
             else:
                 self._client = client
         return client
@@ -163,15 +166,27 @@ class TushareClient:
         endpoint = table if params.get('ts_code') else table + '_vip'
         return self._request(endpoint, params, quarterly=True)
 
+    def realtime(self) -> pd.DataFrame:
+        """A fixed, read-only snapshot. Never run through the daily writer."""
+        return self._request('rt_k', {
+            'ts_code': '3*.SZ,6*.SH,0*.SZ,9*.BJ',
+            'fields': 'ts_code,name,pre_close,open,high,low,close,vol,amount,trade_time',
+        })
+
     def _request(self, api_name: str, params: dict, *, quarterly: bool = False) -> pd.DataFrame:
-        for attempt in range(self.retries + 1):
+        realtime = api_name == 'rt_k'
+        retries = 0 if realtime else self.retries
+        for attempt in range(retries + 1):
             try:
                 with self._lock:
                     wait = self.interval - (time.monotonic() - self._last_request)
                     if wait > 0:
                         time.sleep(wait)
                     self._last_request = time.monotonic()
-                    sdk = self._sdk(quarterly=True) if quarterly else self._sdk()
+                    if realtime:
+                        sdk = self._sdk(realtime=True)
+                    else:
+                        sdk = self._sdk(quarterly=True) if quarterly else self._sdk()
                 # Share the API account's start-rate limit. A slow statement page
                 # cannot hold the daily feed's network lock or reuse its SDK session.
                 if hasattr(sdk, 'query'):
@@ -184,7 +199,7 @@ class TushareClient:
             except Exception as exc:
                 message = self.sanitize(exc)
                 fatal = self.access_error(message)
-                if fatal or attempt == self.retries:
+                if fatal or attempt == retries:
                     raise CollectionError(message) from None
                 time.sleep(self._retry_delay(message, attempt))
         raise CollectionError('Request failed')

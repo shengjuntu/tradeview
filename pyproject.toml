@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trade-view"
-version = "5.37.0"
+version = "5.40.0"
 description = "TradeView data collection server, research APIs and operations console"
 readme = "README.md"
 license = "MIT"
@@ -35,7 +35,8 @@ dependencies = [
   "openpyxl>=3.1",
   "defusedxml>=0.7.1",
   "python-multipart>=0.0.22,<1",
-  "mcp>=1.29,<2"
+  "mcp>=1.29,<2",
+  "pymrio>=0.8,<0.9"
 ]
 
 [project.optional-dependencies]
@@ -52,6 +53,7 @@ data_sources = [
 ta_features = [
   "TA-Lib>=0.6.5"
 ]
+mrio = ["pymrio>=0.8,<0.9"]
 
 [project.urls]
 Repository = "https://github.com/shengjuntu/tradeview"

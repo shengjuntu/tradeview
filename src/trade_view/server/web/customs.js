@@ -2,11 +2,10 @@
   "use strict";
 
   const get = (id) => document.getElementById(`customs-${id}`);
-  const api = document.body.dataset.importApi;
+  const api = (document.body.dataset.rootPath || "") + "/api/v1/customs/imports";
   const form = get("upload");
   const check = get("confirm-check");
   const confirmButton = get("confirm");
-  const keyDialog = get("key-dialog");
   const keyName = "tradeview_api_key";
   const region = new Intl.DateTimeFormat("zh-CN", {
     dateStyle: "short", timeStyle: "short", timeZone: "Asia/Shanghai",
@@ -15,7 +14,7 @@
   let pending = null;
   let nextBefore = null;
   let running = false;
-  const requestedRevision = new URLSearchParams(location.search).get("revision");
+  let requestedRevision, lastKey, record, detailRequest = 0;
   let versionRequest = 0;
 
   function readKey() {
@@ -41,7 +40,7 @@
     if (!response.ok || json?.ok !== true) {
       const text = json?.error?.message || json?.detail;
       const authentication = response.status === 401 || response.status === 403;
-      throw new Error(authentication && keyDialog
+      throw new Error(authentication
         ? "请在连接设置中检查 TradeView 管理 API Key。"
         : (typeof text === "string" ? text : `请求失败（HTTP ${response.status}）。`));
     }
@@ -72,9 +71,34 @@
     body.append(row);
   }
 
-  function drawRows(target, rows) {
+  function relatedQueries(row, code, scope) {
+    // National tariff lines and Customs partner IDs cannot be passed through as
+    // international HS codes or Comtrade partner IDs.
+    const cell = tableCell(row, "");
+    cell.className = "customs-related";
+    if (!/^H[0-6]$/.test(scope.classification_code) || !/^(?:\d{2}){1,3}$/.test(code)) {
+      cell.textContent = "需核对国际 HS 编码";
+      return;
+    }
+    const add = (view, label, params = {}) => {
+      const link = document.createElement("a");
+      const q = new URLSearchParams({trade_view:view, hs_code:code, hs_version:scope.classification_code, ...params});
+      link.href = document.body.dataset.rootPath + "/console?" + q + "#comtrade";
+      link.textContent = label;
+      link.setAttribute("aria-label", code + " · " + label);
+      cell.append(link);
+    };
+    add("observations", "月度明细", {reporter_code:"156", flow_code:scope.flow_code,
+      period_from:scope.period, period_to:scope.period});
+    if (code.length === 6) {
+      add("gta", "政策");
+      add("tariffs", "关税");
+    }
+  }
+
+  function drawRows(target, rows, scope = null) {
     target.replaceChildren();
-    if (!rows.length) putEmpty(target, 5, "文件中没有数据行。");
+    if (!rows.length) putEmpty(target, scope ? 6 : 5, "文件中没有数据行。");
     for (const item of rows) {
       const row = document.createElement("tr");
       const quantity = (value, unit) => value == null ? null : `${value} ${unit || ""}`.trim();
@@ -83,6 +107,7 @@
       tableCell(row, item.amount);
       tableCell(row, quantity(item.quantity, item.quantity_unit));
       tableCell(row, quantity(item.secondary_quantity, item.secondary_quantity_unit));
+      if (scope) relatedQueries(row, item.cmd_code, scope);
       target.append(row);
     }
   }
@@ -270,10 +295,14 @@
     }
   }
 
-  async function readDetail(id) {
+  async function readDetail(id, scroll = true) {
+    const run = ++detailRequest;
     show("error");
     try {
       const data = await request(`/${id}`);
+      if (run !== detailRequest) return;
+      requestedRevision = String(id);
+      record({revision:id});
       const meta = get("detail-meta");
       meta.replaceChildren();
       const pairs = [
@@ -289,9 +318,9 @@
         detail.textContent = value || "—";
         meta.append(term, detail);
       }
-      drawRows(get("detail-rows"), data.rows);
+      drawRows(get("detail-rows"), data.rows, data.scope);
       get("detail").hidden = false;
-      get("detail").scrollIntoView({ block: "nearest" });
+      if (scroll) get("detail").scrollIntoView({ block: "nearest" });
     } catch (error) {
       show("error", error.message);
     }
@@ -312,40 +341,37 @@
     }
   }
 
-  if (keyDialog) {
-    get("auth").addEventListener("click", () => {
-      get("key").value = readKey();
-      keyDialog.showModal();
-    });
-    keyDialog.addEventListener("close", () => {
-      if (keyDialog.returnValue !== "save") return;
-      try {
-        const value = get("key").value.trim();
-        if (value) sessionStorage.setItem(keyName, value);
-        else sessionStorage.removeItem(keyName);
-      } catch (_) {
-        show("error", "浏览器无法保存连接设置。");
-        return;
-      } finally {
-        get("key").value = "";
-      }
-      show("error");
-      openVersions();
-    });
-  }
   get("refresh").addEventListener("click", () => {
     show("error");
     loadVersions();
   });
   async function openVersions() {
     await loadVersions();
-    if (requestedRevision && /^[1-9]\d{0,18}$/.test(requestedRevision)) await readDetail(requestedRevision);
+    if (requestedRevision && /^[1-9]\d{0,18}$/.test(requestedRevision)) await readDetail(requestedRevision, false);
   }
 
   get("more").addEventListener("click", () => loadVersions(nextBefore));
-  if (document.body.dataset.requiresKey === "1" && !readKey()) {
-    putEmpty(get("list"), 7, "请先通过连接设置填写管理 API Key。");
-  } else {
-    openVersions();
-  }
+  window.TradeCustoms = {
+    async enter(params, force, key, update) {
+      record = update;
+      const revision = params.get("revision") || "";
+      if (lastKey === key && revision === requestedRevision && !force) return;
+      if (lastKey !== key) {
+        ++versionRequest;
+        get("list").replaceChildren();
+        get("more").hidden = true;
+        clearPreview();
+      }
+      lastKey = key;
+      requestedRevision = revision;
+      ++detailRequest;
+      get("detail").hidden = true;
+      show("error");
+      if (document.body.dataset.requiresKey === "1" && !key) {
+        putEmpty(get("list"), 7, "请先通过连接设置填写管理 API Key。");
+        return;
+      }
+      await openVersions();
+    }
+  };
 })();

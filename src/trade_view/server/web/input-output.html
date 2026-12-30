@@ -7,13 +7,22 @@
 <h1>投入产出表</h1><nav aria-label="工作区"><button id="dataTab" aria-pressed="true">数据采集</button><button id="analysisTab" aria-pressed="false">表与分析</button></nav>
 <p id="message" role="status"></p>
 <section id="collection"><h2>数据覆盖</h2>
+<div id="collectionSummary" class="metrics"></div>
 <div class="controls source-filter"><label>按研究问题筛选<select id="question"></select></label>
-<label class="manual"><input id="manualTables" type="checkbox">显示全国手工导入表（含 2018 年）</label></div><div class="scroll"><table><thead><tr><th>来源与地区</th><th>覆盖年份</th><th>本地状态</th><th>采集</th></tr></thead><tbody id="coverage"></tbody></table></div>
+<label class="manual"><input id="manualTables" type="checkbox">显示全国手工导入表（含 2018 年）</label></div><div class="scroll"><table><thead><tr><th class="check-col"><input id="selectAllHeader" type="checkbox" aria-label="全选可采集年份"></th><th>来源与地区</th><th>覆盖年份</th><th>本地状态</th><th>采集</th></tr></thead><tbody id="coverage"></tbody></table></div>
+<div class="collection-actions"><label class="select-all"><input id="selectAll" type="checkbox">全选可采集年份</label><button id="selectAvailable">选择可采集</button><button id="batchFetch">采集选中</button><span id="selectionSummary"></span></div>
 <h2>采集记录</h2><div id="jobs"></div><h2>已入库版本</h2><div id="versions"></div>
 <input type="file" id="upload" accept=".xlsx,.zip,.json,.csv" hidden></section>
 <section id="analysis" hidden><div id="empty" hidden><p>本地还没有投入产出表。取得一张原表后，即可查看其行业关系。</p><button id="toData">选择数据源</button></div>
 <div id="viewer" hidden><div class="controls"><label>数据版本<select id="version"></select></label><label>年份<select id="year"></select></label><label id="domesticIndustry">行业<select id="industry"></select></label></div>
+<div class="view-switcher" aria-label="投入产出表视图"><button id="standardMode" aria-pressed="true">标准矩阵</button><button id="rawMode" aria-pressed="false">原始表</button><button id="detailMode" aria-pressed="false">行业分析</button></div>
 <div id="guide" aria-live="polite"></div><p id="metadata"></p><div id="references"></div>
+<section id="standardPanel" class="analysis-panel"><div class="panel-heading"><div><h2>标准矩阵</h2><p>使用 pymrio.IOSystem 生成技术系数、Leontief 逆矩阵和原始流量窗口。</p></div><button id="standardLoad">加载矩阵</button></div>
+<div class="controls"><label>矩阵<select id="standardKind"><option value="A">技术系数 A</option><option value="L">Leontief 逆矩阵 L</option><option value="Z">中间流量 Z</option><option value="Y">最终需求 Y</option><option value="x">总产出 x</option></select></label><label>起始行<input id="standardRowStart" type="number" min="0" value="0"></label><label>起始列<input id="standardColumnStart" type="number" min="0" value="0"></label><label>窗口大小<select id="standardPageSize"><option>16</option><option selected>32</option><option>64</option></select></label></div>
+<div id="standardSummary" class="metrics"></div><p id="standardHint" role="status">点击“加载矩阵”查看标准化结果。</p><div class="matrixWrap"><table id="standardMatrix"></table></div></section>
+<section id="rawPanel" class="analysis-panel" hidden><div class="panel-heading"><div><h2>原始表</h2><p>保留发布文件的原始行列，按页读取，适合核对来源和字段。</p></div><button id="rawLoad">加载预览</button></div>
+<div class="controls"><label>ZIP 文件<select id="rawMember"><option value="">先加载文件清单</option></select></label><label>工作表<select id="rawSheet"><option value="">默认工作表</option></select></label><label>起始行<input id="rawOffset" type="number" min="0" value="0"></label><label>每页行数<select id="rawLimit"><option>25</option><option selected>50</option><option>100</option></select></label></div>
+<p id="rawHint" role="status">点击“加载预览”读取原件清单。</p><div class="matrixWrap raw-table"><table id="rawTable"></table></div></section>
 <article id="processView" hidden>
 <h2>中国出口加工分拆</h2>
 <div class="controls"><label>出口行业<select id="processSector"></select></label><label>首个贸易伙伴<select id="processPartner"></select></label></div>

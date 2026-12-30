@@ -431,8 +431,15 @@ class Store:
                     "SELECT * FROM import_attempt ORDER BY id DESC LIMIT 15"
                 )
             ]
+            latest_rows = db.execute(
+                "SELECT source,filename,status,message,finished FROM import_attempt "
+                "ORDER BY id DESC"
+            ).fetchall()
             rows = db.execute("""SELECT id,source,sha,filename,acquired,year FROM revision
                 JOIN annual ON revision.id=annual.revision ORDER BY id DESC,year""").fetchall()
+        latest_imports = {}
+        for row in latest_rows:
+            latest_imports.setdefault(row["source"], dict(row))
         versions = {}
         for row in rows:
             rec = versions.setdefault(
@@ -478,6 +485,7 @@ class Store:
             },
             "versions": list(versions.values()),
             "imports": attempts,
+            "latest_imports": latest_imports,
         }
 
     def annual(self, rev, year):

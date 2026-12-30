@@ -13,7 +13,8 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path as PathParameter, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import Path as PathParameter
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
@@ -22,7 +23,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 
 from trade_view.customs.ledger import CustomsLedger, RevisionConflict
 from trade_view.customs.parser import MAX_FILE_BYTES, MAX_HEADER_ROW, Scope, parse
-from trade_view.server.routes.console import templates
+from trade_view.server.routes.console import render_console
 
 API = "/api/v1/customs/imports"
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 24 * 1024
@@ -181,12 +182,7 @@ def _response(data, status=200):
 @router.get("/customs", response_class=HTMLResponse, include_in_schema=False)
 @router.get("/customs/", response_class=HTMLResponse, include_in_schema=False)
 def customs_page(request: Request):
-    root_path = request.scope.get("root_path", "").rstrip("/")
-    return templates.TemplateResponse(request, "customs.html", {
-        "root_path": root_path,
-        "api_path": f"{root_path}{API}",
-        "requires_key": bool(os.environ.get("TRADE_VIEW_API_KEY")),
-    }, headers=_NO_STORE)
+    return render_console(request, "customs")
 
 
 def _preview(ledger, data, filename, options):

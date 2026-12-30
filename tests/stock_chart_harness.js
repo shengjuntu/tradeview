@@ -54,12 +54,17 @@ function data(stock, extra = {}) {
 async function test() {
   const root = new Element("section");
   root.id = "chart";
+  let fresh = true;
   let found = false, error = null, slow = null, staleSearch = null;
   const calls = [];
   const request = async url => {
     const {pathname, searchParams} = new URL(url, "http://fixture");
     calls.push({pathname, params: Object.fromEntries(searchParams)});
     if (error) throw new Error(error);
+    if (pathname === "/stocks/realtime") {
+      return {items:fresh ? [{...first, ...bars[0]}] : [],total:fresh ? 1 : 0,volume_unit:"shares",
+        realtime:{fresh, snapshot_at:"2026-11-30T09:30:15+08:00", message:"休市"}};
+    }
     if (pathname === "/stocks/quotes") {
       const requestedDay = searchParams.get("trade_date");
       const tradeDate = requestedDay || (found ? "20261127" : null);
@@ -91,6 +96,14 @@ async function test() {
   assert.equal(calls.at(-1).pathname, "/stocks/quotes");
   assert.match(root.byClass("stock-quote-status").textContent, /2026-11-27.*45/);
   assert.match(root.byClass("table-scroll stock-quote-scroll").textContent, /0/);
+  chart.setRealtime({enabled:true, fresh:true, interval_seconds:5});
+  await wait();
+  assert.equal(calls.at(-1).pathname, "/stocks/realtime");
+  assert.match(root.byClass("stock-quote-status").textContent, /09:30:15.*未收盘/);
+  fresh = false;
+  await chart.refresh();
+  assert.equal(calls.at(-1).pathname, "/stocks/quotes");
+  assert.match(root.byClass("stock-quote-status").textContent, /最近入库/);
   const quoteNav = root.byClass("stock-quote-nav");
   quoteNav.children[2].fire("click");
   await wait();
@@ -108,7 +121,7 @@ async function test() {
   assert.equal(calls.at(-1).params.offset, "0");
   assert.equal(calls.at(-1).params.q, "平安");
   assert.match(root.byClass("stock-quote-status").textContent, /匹配 1/);
-  assert.ok(calls.every(c => c.pathname === "/stocks/quotes"), "no history or candle fetch before choosing a stock");
+  assert.ok(calls.every(c => ["/stocks/quotes", "/stocks/realtime"].includes(c.pathname)), "no history or candle fetch before choosing a stock");
   const firstRow = root.byClass("table-scroll stock-quote-scroll").all().find(el => el.tag === "tbody").children[0];
   firstRow.fire("click");
   await wait();

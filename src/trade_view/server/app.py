@@ -15,6 +15,7 @@ from trade_view.collection.stock_read import StockRead
 from trade_view.comtrade.api import analysis as trade_analysis, catalog as trade_catalog, statistics as trade_statistics
 from trade_view.comtrade.api import china_exports, research as trade_research
 from trade_view.server.trade_mcp import install_trade_mcp, trade_mcp_lifespan
+from trade_view.server.stock_auto import StockAutoSync
 from trade_view.server.contracts import install_api_contract, error_response
 from trade_view.server.deps import init_app_state
 from trade_view.server.routes import comtrade_sync, customs, hs_reference, trade_needs
@@ -68,9 +69,11 @@ def create_app(config_path: str | None = None, *, collection_client=None) -> Fas
                 worker = app.state.trade_needs_worker
                 worker.start()
                 app.state.discovery_worker.start()
+                app.state.stock_auto.start()
                 try:
                     yield
                 finally:
+                    await asyncio.to_thread(app.state.stock_auto.stop)
                     await asyncio.to_thread(app.state.discovery_worker.stop)
                     await asyncio.to_thread(worker.stop)
         finally:
@@ -91,6 +94,8 @@ def create_app(config_path: str | None = None, *, collection_client=None) -> Fas
     app = FastAPI(title='TradeView Data Server', version=__version__, lifespan=lifespan)
     init_app_state(app, config_path=config_path, collection_client=collection_client)
     app.state.stock_read = StockRead(app.state.collection_service.repo, app.state.cfg.data_dir)
+    app.state.stock_auto = StockAutoSync(app.state.collection_service, app.state.job_manager,
+                                        default_enabled=collection_client is None)
     install_api_contract(app)
 
     @app.middleware('http')

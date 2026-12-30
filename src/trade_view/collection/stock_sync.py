@@ -7,7 +7,7 @@ from .client import TushareClient, normalize_date
 
 CHINA_TIME = timezone(timedelta(hours=8))
 INITIAL_WINDOW_DAYS = 90
-PUBLICATION_HOUR = 18
+PUBLICATION_HOUR = 15
 
 
 def _date(value: str) -> date:
@@ -105,12 +105,16 @@ def _fail(stage, scope, error):
     stage.setdefault('error', error)
 
 
-def _sync_master(collection, jm, job_id, stage, exchanges):
+def _sync_master(collection, jm, job_id, stage, exchanges, *, refresh=None):
     successes = 0
     for exchange in exchanges:
         jm.check_cancelled(job_id)
         scope = {'exchange': exchange, 'list_status': 'L'}
-        plan = collection.plan_incremental('stock_basic', scope, retry_empty_days=0)
+        if refresh is not None and exchange not in refresh:
+            stage['skipped'] += 1
+            continue
+        plan = collection.plan_incremental('stock_basic', scope, retry_empty_days=0,
+                                           refresh_reference=refresh is not None)
         if not plan['partitions']:
             stage['skipped'] += 1
             continue
@@ -167,14 +171,14 @@ def _sync_calendar(collection, jm, job_id, stage, known, start, end):
         stage.update(status='success', message=f"日历写入 {stage['rows']} 天，复用 {stage['skipped']} 天")
 
 
-def _sync_daily(collection, jm, job_id, stage, start, end, open_days):
+def _sync_daily(collection, jm, job_id, stage, start, end, open_days, *, recheck=None, priority=None):
     dataset = stage['stage']
     label = STAGE_LABELS[dataset]
     stage.update(days=[], downloaded_days=0, failed_days=0, empty_days=0, pending_days=len(open_days), skipped_days=0)
     verified = collection.repo.verified_stock_days(dataset, start, end)
     missing = []
     for day in open_days:
-        if day in verified:
+        if day in verified and day != recheck:
             stage['days'].append({'trade_date': day, 'status': 'skipped', 'rows': verified[day]})
         else:
             missing.append(day)
@@ -188,9 +192,10 @@ def _sync_daily(collection, jm, job_id, stage, start, end, open_days):
     previous = collection.repo.partition_records(dataset, start_date=start, end_date=end, full_market_only=True)
     deferred = {row['trade_date'] for row in previous if row['status'] in {'failed', 'empty'}}
     # Give never-attempted dates a turn when several adjacent dates keep failing.
-    missing.sort(key=lambda day: day in deferred)
+    missing.sort(key=lambda day: (day != priority, day in deferred))
     consecutive_failures = 0
     for position, day in enumerate(missing, 1):
+        jm.check_cancelled(job_id)
         jm.set_progress(job_id, skipped + position - 1, total=len(open_days), current_item=day,
                         message=f'正在同步 {day} 全市场{label}')
         params = {'trade_date': day}
@@ -281,16 +286,20 @@ def _run(collection, jm, job_id, payload, now):
     if selected in (None, 'stock_basic'):
         basic = stages['stock_basic']
         _begin_stage(jm, job_id, basic)
-        _sync_master(collection, jm, job_id, basic, exchanges)
+        _sync_master(collection, jm, job_id, basic, exchanges, refresh=payload.get('refresh_exchanges'))
         _stage_checkpoint(jm, job_id, basic)
         result['reference_warning'] = basic.get('error')
 
     first, last = (day, day) if day else (start, end)
-    known = _cached_calendar(collection, first, last)
+    # Automatic runs also prepare today's calendar for intraday snapshots.
+    # This never makes an unfinished session eligible for historical daily bars.
+    calendar_end = max(last, payload.get('calendar_through', last))
+    known = _cached_calendar(collection, first, calendar_end)
     if selected in (None, 'calendar'):
         calendar = stages['calendar']
         _begin_stage(jm, job_id, calendar)
-        _sync_calendar(collection, jm, job_id, calendar, known, first, last)
+        _sync_calendar(collection, jm, job_id, calendar, known, first, calendar_end)
+        known = {date: flag for date, flag in known.items() if date <= last}
         _stage_checkpoint(jm, job_id, calendar)
 
     complete = len(known) == (_date(last) - _date(first)).days + 1
@@ -302,14 +311,18 @@ def _run(collection, jm, job_id, payload, now):
             continue
         stage = stages[dataset]
         label = STAGE_LABELS[dataset]
-        if not complete:
+        if dataset in payload.get('held', ()):
+            stage.update(status='blocked', message=f'{label}等待权限或额度恢复', error='权限或额度不足，稍后自动检查')
+        elif not complete:
             reason = stages['calendar'].get('error') or '所请求范围的交易日历不完整，请先重试交易日历'
             stage.update(status='blocked', message=f'{label}等待交易日历', error=reason)
         elif day and not open_days:
             stage.update(status='failed', message=f'不能对休市日重试{label}', error='该日期在交易日历中为休市')
         else:
             _begin_stage(jm, job_id, stage)
-            _sync_daily(collection, jm, job_id, stage, first, last, open_days)
+            _sync_daily(collection, jm, job_id, stage, first, last, open_days,
+                        recheck=payload.get('recheck', {}).get(dataset),
+                        priority=payload.get('priority_date'))
         _stage_checkpoint(jm, job_id, stage)
 
     for key in ('rows', 'downloaded_days', 'failed_days', 'empty_days', 'skipped_days', 'pending_days', 'days'):
