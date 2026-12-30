@@ -99,16 +99,22 @@
       ["standardMode", mode === "standard"],
       ["rawMode", mode === "raw"],
       ["detailMode", mode === "detail"],
+      ["comparisonMode", mode === "comparison"],
+      ["linkageAnalysisMode", mode === "linkage"],
     ])
       $(id).setAttribute("aria-pressed", String(active));
     $("standardPanel").hidden = mode !== "standard";
     $("rawPanel").hidden = mode !== "raw";
+    $("comparisonPanel").hidden = mode !== "comparison";
+    $("linkageAnalysisPanel").hidden = mode !== "linkage";
     const showDetail = mode === "detail";
     for (const id of ["processView", "worldView", "domesticView"])
       $(id).hidden = showDetail ? $(id).dataset.hidden === "true" : true;
     if (mode === "standard" && table && $("standardMatrix").children.length === 0)
       $("standardHint").textContent = "点击“加载矩阵”查看标准化结果。";
     if (mode === "raw" && table) run(loadRawPreview);
+    if (mode === "comparison" && table) run(showComparison);
+    if (mode === "linkage" && table) run(showLinkageAnalysis);
   }
   async function getOriginal(v) {
     const url = URL.createObjectURL(
@@ -674,11 +680,14 @@
     $("worldView").hidden = !world;
     $("worldView").dataset.hidden = String(!world);
     $("standardMode").disabled = processing;
+    $("comparisonMode").disabled = processing || world;
+    $("linkageAnalysisMode").disabled = processing || world;
     if (processing) {
       viewMode = "detail";
       return openProcessing(t);
     }
     if (world) {
+      if (viewMode === "comparison" || viewMode === "linkage") viewMode = "detail";
       const v = catalog.versions.find((row) => row.id === t.revision);
       $("references").replaceChildren(
         button("取回此版原表", () => getOriginal(v)),
@@ -792,6 +801,9 @@
         link("查看发布来源", s.year_pages?.[$("year").value] || s.homepage),
       );
     const importsOnly = t.basis === "import_use";
+    configureComparison(t);
+    $("linkageAnalysisMode").disabled = importsOnly;
+    if (importsOnly && viewMode === "linkage") viewMode = "detail";
     if (importsOnly && t.checks.partial_subtotals)
       $("metadata").textContent +=
         " · " + t.checks.partial_subtotals + " 个商品的已列金额未覆盖公布小计";
@@ -2035,6 +2047,268 @@
       if (serial === standardNumber) $("standardHint").textContent = error.message;
     }
   }
+  function selectedValues(id) {
+    return [...$(id).selectedOptions].map((option) => option.value);
+  }
+  function selectMultiple(id, values) {
+    const wanted = new Set(values.map((value) => String(value)));
+    for (const option of $(id).options)
+      option.selected = wanted.has(String(option.value));
+  }
+  function configureComparison(t) {
+    const version = catalog.versions.find(
+      (item) => item.id === Number($("version").value),
+    );
+    const source = catalog.sources[version.source];
+    const years = source.year_pages
+      ? Array.from(
+          new Set(
+            catalog.versions
+              .filter((item) => item.source === version.source)
+              .flatMap((item) => item.years),
+          ),
+        ).sort((a, b) => b - a)
+      : [...version.years].sort((a, b) => b - a);
+    const oldYears = new Set(selectedValues("comparisonYears"));
+    setChoices(
+      $("comparisonYears"),
+      years.map((year) => [year, year]),
+    );
+    const yearsToSelect = oldYears.size
+      ? years.filter((year) => oldYears.has(String(year)))
+      : years.slice(0, Math.min(8, years.length));
+    selectMultiple("comparisonYears", yearsToSelect);
+    const oldCodes = new Set(selectedValues("comparisonCodes"));
+    setChoices(
+      $("comparisonCodes"),
+      t.codes.map((code, index) => [code, code + " " + t.names[index]]),
+    );
+    const codesToSelect = oldCodes.size
+      ? t.codes.filter((code) => oldCodes.has(code))
+      : t.codes.slice(0, Math.min(3, t.codes.length));
+    selectMultiple("comparisonCodes", codesToSelect);
+    if (t.basis === "import_use") $("comparisonMetric").value = "ii";
+    const domesticOption = [...$("linkageBasis").options].find(
+      (option) => option.value === "domestic",
+    );
+    domesticOption.disabled = !t.has_domestic;
+    if (!t.has_domestic && $("linkageBasis").value === "domestic")
+      $("linkageBasis").value = "total";
+  }
+  function comparisonText(metric, value) {
+    return metric.endsWith("share") ? pct(value) : number(value);
+  }
+  const chartColors = ["#086a60", "#c46b2d", "#315d9c", "#7b4b94", "#668d3c", "#ae3f54"];
+  const svgElement = (tag, attributes = {}) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes))
+      node.setAttribute(key, value);
+    return node;
+  };
+  function drawComparisonChart(data) {
+    const target = $("comparisonChart");
+    target.replaceChildren();
+    const points = data.series.flatMap((series) =>
+      series.values.filter((value) => value != null && Number.isFinite(value)),
+    );
+    if (!points.length) {
+      target.append(el("p", "没有可绘制的同口径数值。"));
+      return;
+    }
+    const width = 820,
+      height = 330,
+      left = 58,
+      right = 22,
+      top = 24,
+      bottom = 54,
+      plotWidth = width - left - right,
+      plotHeight = height - top - bottom;
+    let min = Math.min(...points), max = Math.max(...points);
+    if (min === max) {
+      min -= Math.abs(min || 1) * 0.1;
+      max += Math.abs(max || 1) * 0.1;
+    }
+    const x = (index) =>
+      left + (data.years.length <= 1 ? plotWidth / 2 : (index / (data.years.length - 1)) * plotWidth);
+    const y = (value) => top + ((max - value) / (max - min)) * plotHeight;
+    const svg = svgElement("svg", {
+      viewBox: `0 0 ${width} ${height}`,
+      role: "img",
+      "aria-label": data.metric_label + "年度曲线",
+    });
+    for (let index = 0; index <= 4; index++) {
+      const value = min + ((max - min) * index) / 4;
+      svg.append(
+        svgElement("line", {
+          x1: left,
+          x2: width - right,
+          y1: y(value),
+          y2: y(value),
+          class: "chart-grid",
+        }),
+        Object.assign(svgElement("text", { x: left - 8, y: y(value) + 4, class: "chart-axis" }), {
+          textContent: comparisonText(data.metric, value),
+        }),
+      );
+    }
+    data.years.forEach((row, index) => {
+      svg.append(
+        Object.assign(svgElement("text", { x: x(index), y: height - 20, class: "chart-axis chart-year" }), {
+          textContent: String(row.year),
+        }),
+      );
+    });
+    data.series.forEach((series, seriesIndex) => {
+      const color = chartColors[seriesIndex % chartColors.length];
+      const coordinates = series.values
+        .map((value, index) => (value == null ? null : [x(index), y(value)]))
+        .filter(Boolean);
+      if (coordinates.length > 1) {
+        svg.append(
+          svgElement("polyline", {
+            points: coordinates.map(([px, py]) => `${px},${py}`).join(" "),
+            class: "chart-line",
+            stroke: color,
+          }),
+        );
+      }
+      coordinates.forEach(([px, py], index) => {
+        const circle = svgElement("circle", { cx: px, cy: py, r: 4, fill: color });
+        circle.append(
+          Object.assign(svgElement("title"), {
+            textContent: `${series.name} · ${data.years[index]?.year ?? ""} · ${comparisonText(data.metric, series.values[index])}`,
+          }),
+        );
+        svg.append(circle);
+      });
+      const legendX = left + seriesIndex * Math.min(140, plotWidth / Math.max(1, data.series.length));
+      svg.append(
+        svgElement("line", { x1: legendX, x2: legendX + 18, y1: 12, y2: 12, stroke: color, class: "chart-line" }),
+        Object.assign(svgElement("text", { x: legendX + 23, y: 16, class: "chart-legend" }), { textContent: series.code }),
+      );
+    });
+    target.append(svg);
+  }
+  let comparisonNumber = 0;
+  async function showComparison() {
+    if (!table || $("comparisonMode").disabled) return;
+    const serial = ++comparisonNumber;
+    const years = selectedValues("comparisonYears");
+    const codes = selectedValues("comparisonCodes");
+    if (!years.length || !codes.length) {
+      $("comparisonHint").textContent = "至少选择一个年份和一个行业。";
+      return;
+    }
+    const metric = $("comparisonMetric").value;
+    $("comparisonHint").textContent = "正在整理年度指标…";
+    try {
+      const params = new URLSearchParams({
+        years: years.join(","),
+        codes: codes.join(","),
+        metric,
+      });
+      const data = await json("/versions/" + $("version").value + "/comparison?" + params);
+      if (serial !== comparisonNumber) return;
+      $("comparisonSummary").replaceChildren(
+        metricCard("对比年份", data.years.length, "已选择"),
+        metricCard("对比行业", data.series.length, "已选择"),
+        metricCard("指标", data.metric_label, data.unit),
+      );
+      drawComparisonChart(data);
+      renderGrid(
+        $("comparisonTable"),
+        ["行业", ...data.years.map((row) => row.year)],
+        data.series.map((series) => [
+          series.code + " " + series.name,
+          ...series.values.map((value) => comparisonText(data.metric, value)),
+        ]),
+      );
+      const incompatible = data.years.filter((row) => !row.compatible).length;
+      $("comparisonHint").textContent = incompatible
+        ? `已绘制 ${data.metric_label}。${incompatible} 个年份因分类、计价或单位不同而留空。`
+        : `已绘制 ${data.metric_label}，单位为 ${data.unit}。`;
+    } catch (error) {
+      if (serial === comparisonNumber) $("comparisonHint").textContent = error.message;
+    }
+  }
+  function drawLinkageChart(data) {
+    const target = $("linkageChart");
+    target.replaceChildren();
+    if (!data.rows.length) {
+      target.append(el("p", "没有可绘制的行业关联结果。"));
+      return;
+    }
+    const width = 820,
+      height = 350,
+      left = 58,
+      right = 24,
+      top = 26,
+      bottom = 48,
+      plotWidth = width - left - right,
+      plotHeight = height - top - bottom;
+    const maxX = Math.max(1.2, ...data.rows.map((row) => row.backward_index)) * 1.05;
+    const maxY = Math.max(1.2, ...data.rows.map((row) => row.forward_index)) * 1.05;
+    const x = (value) => left + (value / maxX) * plotWidth;
+    const y = (value) => top + plotHeight - (value / maxY) * plotHeight;
+    const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "前向和后向产业关联散点图" });
+    svg.append(
+      svgElement("line", { x1: x(1), x2: x(1), y1: top, y2: top + plotHeight, class: "chart-threshold" }),
+      svgElement("line", { x1: left, x2: left + plotWidth, y1: y(1), y2: y(1), class: "chart-threshold" }),
+      Object.assign(svgElement("text", { x: left + plotWidth / 2, y: height - 12, class: "chart-axis chart-year" }), { textContent: "后向联系指数" }),
+      Object.assign(svgElement("text", { x: 14, y: top + plotHeight / 2, class: "chart-axis" }), { textContent: "前向联系指数", transform: `rotate(-90 14 ${top + plotHeight / 2})` }),
+    );
+    data.rows.forEach((row, index) => {
+      const circle = svgElement("circle", {
+        cx: x(row.backward_index),
+        cy: y(row.forward_index),
+        r: row.key_sector ? 6 : 4,
+        fill: chartColors[index % chartColors.length],
+        class: row.key_sector ? "chart-key" : "",
+      });
+      circle.append(
+        Object.assign(svgElement("title"), {
+          textContent: `${row.code} ${row.name} · 后向 ${row.backward_index.toFixed(2)} · 前向 ${row.forward_index.toFixed(2)}`,
+        }),
+      );
+      svg.append(circle);
+    });
+    target.append(svg);
+  }
+  let linkageAnalysisNumber = 0;
+  async function showLinkageAnalysis() {
+    if (!table || $("linkageAnalysisMode").disabled) return;
+    const serial = ++linkageAnalysisNumber;
+    const basis = $("linkageBasis").value;
+    $("linkageAnalysisHint").textContent = "正在计算前向和后向关联…";
+    try {
+      const data = await json(path() + "/linkage-analysis?basis=" + encodeURIComponent(basis));
+      if (serial !== linkageAnalysisNumber) return;
+      $("linkageAnalysisSummary").replaceChildren(
+        metricCard("可计算行业", data.rows.length, "正产出行业"),
+        metricCard("关键行业", data.key_sectors.length, "前向与后向均高于平均"),
+        metricCard("平均后向联系", number(data.averages.backward_total), "Leontief 列和"),
+        metricCard("平均前向联系", number(data.averages.forward_total), "Ghosh 行和"),
+      );
+      drawLinkageChart(data);
+      renderGrid(
+        $("linkageAnalysisTable"),
+        ["行业", "后向直接", "后向总量", "后向指数", "前向直接", "前向总量", "前向指数", "关键行业"],
+        data.rows.map((row) => [
+          row.code + " " + row.name,
+          number(row.backward_direct),
+          number(row.backward_total),
+          row.backward_index.toFixed(3),
+          number(row.forward_direct),
+          number(row.forward_total),
+          row.forward_index.toFixed(3),
+          row.key_sector ? "是" : "",
+        ]),
+      );
+      $("linkageAnalysisHint").textContent = data.warning;
+    } catch (error) {
+      if (serial === linkageAnalysisNumber) $("linkageAnalysisHint").textContent = error.message;
+    }
+  }
   function setRawMembers(members, selected) {
     const options = [["", members?.length ? "选择 ZIP 内的文件" : "当前文件无需选择"]];
     for (const item of members || []) options.push([item.name, item.name + " · " + number(item.size) + " bytes"]);
@@ -2145,8 +2419,12 @@
   $("standardMode").onclick = () => setViewMode("standard");
   $("rawMode").onclick = () => setViewMode("raw");
   $("detailMode").onclick = () => setViewMode("detail");
+  $("comparisonMode").onclick = () => setViewMode("comparison");
+  $("linkageAnalysisMode").onclick = () => setViewMode("linkage");
   $("standardLoad").onclick = () => run(showStandard);
   $("rawLoad").onclick = () => run(loadRawPreview);
+  $("comparisonLoad").onclick = () => run(showComparison);
+  $("linkageAnalysisLoad").onclick = () => run(showLinkageAnalysis);
   for (const id of ["standardKind", "standardRowStart", "standardColumnStart", "standardPageSize"])
     $(id).onchange = () => {
       if (viewMode === "standard") run(showStandard);
@@ -2155,6 +2433,13 @@
     $(id).onchange = () => {
       if (viewMode === "raw" && $("rawMember").value) run(loadRawPreview);
     };
+  for (const id of ["comparisonMetric", "comparisonYears", "comparisonCodes"])
+    $(id).onchange = () => {
+      if (viewMode === "comparison") run(showComparison);
+    };
+  $("linkageBasis").onchange = () => {
+    if (viewMode === "linkage") run(showLinkageAnalysis);
+  };
   $("dataTab").onclick = () => tab(false);
   $("toData").onclick = () => tab(false);
   $("analysisTab").onclick = () => tab(true);

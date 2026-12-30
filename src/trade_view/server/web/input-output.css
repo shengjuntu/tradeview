@@ -286,6 +286,53 @@ details {
   padding: 0 clamp(14px, 2vw, 25px) 22px;
   margin: 16px 0;
 }
+.comparison-controls select[multiple] {
+  min-width: 180px;
+  min-height: 7.2rem;
+}
+.line-chart {
+  min-height: 220px;
+  margin: 14px 0;
+  padding: 8px;
+  overflow: auto;
+  background: #fbfdfc;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.line-chart svg {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+}
+.chart-grid {
+  stroke: #dfe9e6;
+  stroke-width: 1;
+}
+.chart-threshold {
+  stroke: #a8bcb8;
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+.chart-axis,
+.chart-legend {
+  fill: #516670;
+  font-size: 11px;
+  text-anchor: end;
+}
+.chart-year {
+  text-anchor: middle;
+}
+.chart-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart-key {
+  stroke: #182b37;
+  stroke-width: 1.5;
+}
 .panel-heading {
   display: flex;
   justify-content: space-between;

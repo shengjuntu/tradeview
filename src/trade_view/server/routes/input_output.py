@@ -8,7 +8,15 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
-from trade_view.input_output import export_value, nbs, processing, production, raw_preview
+from trade_view.input_output import (
+    comparison,
+    export_value,
+    linkage_analysis,
+    nbs,
+    processing,
+    production,
+    raw_preview,
+)
 from trade_view.input_output.analysis import import_share, matrix, sector
 from trade_view.input_output.catalog import (
     ANNUAL_FILES,
@@ -298,6 +306,54 @@ def standard_matrix(
         "classification": table.get("classification"),
         **result,
     }
+
+
+def _csv_query(value: str | None, label: str, limit: int) -> list[str] | None:
+    if value is None or not value.strip():
+        return None
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    if not items or len(items) > limit:
+        raise HTTPException(422, f"{label}需要选择 1 到 {limit} 项")
+    return items
+
+
+@router.get(API + "/versions/{rev}/comparison")
+def comparison_view(
+    rev: int,
+    request: Request,
+    years: str | None = None,
+    codes: str | None = None,
+    metric: str = Query(default="go"),
+):
+    try:
+        selected_years = _csv_query(years, "年份", 30)
+        selected_codes = _csv_query(codes, "行业", 20)
+        return comparison.build(
+            store(request),
+            rev,
+            years=[int(year) for year in selected_years] if selected_years else None,
+            codes=selected_codes,
+            metric=metric,
+        )
+    except HTTPException:
+        raise
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/{year}/linkage-analysis")
+def linkage_analysis_view(
+    rev: int,
+    year: int,
+    request: Request,
+    basis: str = Query(default="total", pattern="^(total|domestic)$"),
+):
+    table = annual(request, rev, year)
+    try:
+        result = linkage_analysis.calculate(table, basis)
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"revision": rev, "year": year, **result}
 
 
 @router.get(API + "/versions/{rev}/{year}")
