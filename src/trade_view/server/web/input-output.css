@@ -290,6 +290,10 @@ details {
   min-width: 180px;
   min-height: 7.2rem;
 }
+.controls select[multiple] {
+  min-width: 220px;
+  min-height: 7.2rem;
+}
 .line-chart {
   min-height: 220px;
   margin: 14px 0;

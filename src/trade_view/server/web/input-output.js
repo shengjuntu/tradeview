@@ -101,12 +101,18 @@
       ["detailMode", mode === "detail"],
       ["comparisonMode", mode === "comparison"],
       ["linkageAnalysisMode", mode === "linkage"],
+      ["footprintMode", mode === "footprint"],
+      ["sdaMode", mode === "sda"],
+      ["mrioComparisonMode", mode === "mrio"],
     ])
       $(id).setAttribute("aria-pressed", String(active));
     $("standardPanel").hidden = mode !== "standard";
     $("rawPanel").hidden = mode !== "raw";
     $("comparisonPanel").hidden = mode !== "comparison";
     $("linkageAnalysisPanel").hidden = mode !== "linkage";
+    $("footprintPanel").hidden = mode !== "footprint";
+    $("sdaPanel").hidden = mode !== "sda";
+    $("mrioComparisonPanel").hidden = mode !== "mrio";
     const showDetail = mode === "detail";
     for (const id of ["processView", "worldView", "domesticView"])
       $(id).hidden = showDetail ? $(id).dataset.hidden === "true" : true;
@@ -115,6 +121,9 @@
     if (mode === "raw" && table) run(loadRawPreview);
     if (mode === "comparison" && table) run(showComparison);
     if (mode === "linkage" && table) run(showLinkageAnalysis);
+    if (mode === "footprint" && table) run(showFootprint);
+    if (mode === "sda" && table) run(showSda);
+    if (mode === "mrio") run(showMrioComparison);
   }
   async function getOriginal(v) {
     const url = URL.createObjectURL(
@@ -682,6 +691,9 @@
     $("standardMode").disabled = processing;
     $("comparisonMode").disabled = processing || world;
     $("linkageAnalysisMode").disabled = processing || world;
+    $("footprintMode").disabled = processing;
+    $("sdaMode").disabled = processing;
+    $("mrioComparisonMode").disabled = processing;
     if (processing) {
       viewMode = "detail";
       return openProcessing(t);
@@ -755,6 +767,7 @@
         sectorChoices.slice(1),
         t.source === "adb" ? "c15" : "C29",
       );
+      configureAdvancedControls(t);
       if ($("lengthPanel").open) run(showLengths);
       setExportPartners();
       if ($("exportPanel").open) run(showExports);
@@ -802,7 +815,10 @@
       );
     const importsOnly = t.basis === "import_use";
     configureComparison(t);
+    configureAdvancedControls(t);
     $("linkageAnalysisMode").disabled = importsOnly;
+    $("footprintMode").disabled = importsOnly;
+    $("sdaMode").disabled = importsOnly;
     if (importsOnly && viewMode === "linkage") viewMode = "detail";
     if (importsOnly && t.checks.partial_subtotals)
       $("metadata").textContent +=
@@ -2095,6 +2111,63 @@
     if (!t.has_domestic && $("linkageBasis").value === "domestic")
       $("linkageBasis").value = "total";
   }
+  function sourceYearsFor(t) {
+    const version = catalog.versions.find(
+      (item) => item.id === Number($("version").value),
+    );
+    return Array.from(
+      new Set(
+        catalog.versions
+          .filter((item) => item.source === version.source)
+          .flatMap((item) => item.years),
+      ),
+    ).sort((a, b) => a - b);
+  }
+  function configureAdvancedControls(t) {
+    const years = sourceYearsFor(t);
+    setChoices(
+      $("sdaYearA"),
+      years.map((year) => [year, year]),
+      years[0],
+    );
+    setChoices(
+      $("sdaYearB"),
+      years.map((year) => [year, year]),
+      years.at(-1),
+    );
+    const sectors = [["ALL", "全部行业"], ...t.codes.map((code, index) => [code, code + " " + t.names[index]])];
+    setChoices($("footprintSector"), sectors, $("industry").value || "ALL");
+    setChoices($("sdaSector"), sectors, $("industry").value || "ALL");
+    const countries = (t.countries || []).map((country) => [country, region(country)]);
+    const countryChoices = countries.length ? countries : [["CN", "中国"]];
+    setChoices($("footprintCountry"), countryChoices, $("destination").value || "CN");
+    setChoices($("mrioCountry"), countryChoices, $("destination").value || "CN");
+    setChoices($("mrioSector"), sectors, $("useSector").value || "ALL");
+    $("footprintCountryLabel").hidden = !t.countries;
+    const worldTable = Boolean(t.countries);
+    const foreignOption = [...$("sdaMetric").options].find((option) => option.value === "foreign_output");
+    const importedOption = [...$("sdaMetric").options].find((option) => option.value === "imported_inputs");
+    foreignOption.disabled = !worldTable;
+    importedOption.disabled = worldTable;
+    if (worldTable && $("sdaMetric").value === "imported_inputs") $("sdaMetric").value = "foreign_output";
+    if (!worldTable && $("sdaMetric").value === "foreign_output") $("sdaMetric").value = "output";
+    const mrioChoices = [];
+    const seen = new Set();
+    for (const version of catalog.versions) {
+      const source = catalog.sources[version.source];
+      if (!source || !["icio", "figaro", "adb"].includes(source.kind)) continue;
+      for (const year of version.years) {
+        const key = version.source + ":" + year;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        mrioChoices.push([key, source.label + " · " + year]);
+      }
+    }
+    setChoices($("mrioEntries"), mrioChoices);
+    const current = t.source && mrioChoices.some(([key]) => key === t.source + ":" + t.year) ? [t.source + ":" + t.year] : [];
+    selectMultiple("mrioEntries", current.length ? current : mrioChoices.slice(0, Math.min(3, mrioChoices.length)).map(([key]) => key));
+    $("mrioComparisonMode").disabled = mrioChoices.length < 1;
+  }
   function comparisonText(metric, value) {
     return metric.endsWith("share") ? pct(value) : number(value);
   }
@@ -2309,6 +2382,129 @@
       if (serial === linkageAnalysisNumber) $("linkageAnalysisHint").textContent = error.message;
     }
   }
+  let footprintNumber = 0;
+  async function showFootprint() {
+    if (!table || $("footprintMode").disabled) return;
+    const serial = ++footprintNumber;
+    const sector = $("footprintSector").value || "ALL";
+    const country = $("footprintCountry").value || "CN";
+    const demand = $("footprintDemand").value || "1";
+    $("footprintHint").textContent = "正在沿生产链计算足迹…";
+    try {
+      const params = new URLSearchParams({ country, sector, demand });
+      const data = await json(path() + "/footprint?" + params);
+      if (serial !== footprintNumber) return;
+      const worldFootprint = data.foreign_output != null;
+      $("footprintSummary").replaceChildren(
+        metricCard("总产出足迹", number(data.gross_output), data.unit),
+        metricCard("增加值足迹", number(data.value_added), data.unit),
+        metricCard(
+          worldFootprint ? "跨境产出" : "进口投入",
+          number(worldFootprint ? data.foreign_output : data.imported_inputs),
+          data.unit,
+        ),
+        metricCard(
+          "跨境占比",
+          worldFootprint ? pct(data.foreign_output_share) : "按金额查看",
+          worldFootprint ? "总产出足迹" : "进口中间投入",
+        ),
+      );
+      renderGrid(
+        $("footprintTable"),
+        worldFootprint
+          ? ["来源经济体", "总产出", "增加值", "跨境产出", "产出占比"]
+          : ["行业", "总产出", "增加值", "进口投入"],
+        data.rows.map((row) =>
+          worldFootprint
+            ? [row.code, number(row.output), number(row.value_added), number(row.foreign_output), pct(row.output / data.gross_output)]
+            : [row.code + " " + row.name, number(row.output), number(row.value_added), number(row.imported_inputs)],
+        ),
+      );
+      $("footprintHint").textContent = worldFootprint
+        ? "跨国 MRIO 足迹按最终需求经济体归集，金额保留原表单位。"
+        : "国内表足迹按目标行业单位最终需求展开，进口投入使用原表分来源矩阵计算。";
+    } catch (error) {
+      if (serial === footprintNumber) $("footprintHint").textContent = error.message;
+    }
+  }
+  let sdaNumber = 0;
+  async function showSda() {
+    if (!table || $("sdaMode").disabled) return;
+    const serial = ++sdaNumber;
+    const params = new URLSearchParams({
+      year_a: $("sdaYearA").value,
+      year_b: $("sdaYearB").value,
+      country: $("mrioCountry").value || "CN",
+      sector: $("sdaSector").value || "ALL",
+      demand: $("sdaDemand").value || "1",
+      metric: $("sdaMetric").value,
+    });
+    $("sdaHint").textContent = "正在进行三因素结构分解…";
+    try {
+      const data = await json("/versions/" + $("version").value + "/structure-decomposition?" + params);
+      if (serial !== sdaNumber) return;
+      $("sdaSummary").replaceChildren(
+        metricCard("基准年", number(data.baseline), data.year_a + " · " + data.unit),
+        metricCard("比较年", number(data.target), data.year_b + " · " + data.unit),
+        metricCard("总变化", number(data.change), data.metric),
+        metricCard("残差", data.residual.toExponential(2), "分解核对"),
+      );
+      renderGrid(
+        $("sdaTable"),
+        ["分解因素", "金额变化", "占总变化"],
+        Object.entries(data.components).map(([key, value]) => [
+          { intensity: "强度变化", technology: "技术系数变化", final_demand: "最终需求变化" }[key] || key,
+          number(value),
+          data.change ? pct(value / data.change) : "—",
+        ]),
+      );
+      $("sdaHint").textContent = data.method + "。三项贡献相加后与总变化核对。";
+    } catch (error) {
+      if (serial === sdaNumber) $("sdaHint").textContent = error.message;
+    }
+  }
+  let mrioComparisonNumber = 0;
+  async function showMrioComparison() {
+    const serial = ++mrioComparisonNumber;
+    const entries = selectedValues("mrioEntries");
+    if (entries.length < 2) {
+      $("mrioComparisonHint").textContent = "至少选择两个已入库的来源年度。";
+      return;
+    }
+    const params = new URLSearchParams({
+      entries: entries.join(","),
+      country: $("mrioCountry").value || "CN",
+      sector: $("mrioSector").value || "ALL",
+      demand: $("mrioDemand").value || "1",
+    });
+    $("mrioComparisonHint").textContent = "正在计算多来源 MRIO 足迹…";
+    try {
+      const data = await json("/mrio-comparison?" + params);
+      if (serial !== mrioComparisonNumber) return;
+      $("mrioComparisonSummary").replaceChildren(
+        metricCard("比较来源", data.rows.length, "已入库 MRIO"),
+        metricCard("最终需求经济体", data.country, data.sector === "ALL" ? "全部行业" : data.sector),
+      );
+      renderGrid(
+        $("mrioComparisonTable"),
+        ["来源", "年份", "单位", "地区数", "行业数", "总产出足迹", "增加值足迹", "跨境产出", "跨境占比"],
+        data.rows.map((row) => [
+          row.source,
+          row.year,
+          row.unit,
+          row.countries,
+          row.sectors,
+          number(row.gross_output),
+          number(row.value_added),
+          number(row.foreign_output),
+          pct(row.foreign_output_share),
+        ]),
+      );
+      $("mrioComparisonHint").textContent = data.warning;
+    } catch (error) {
+      if (serial === mrioComparisonNumber) $("mrioComparisonHint").textContent = error.message;
+    }
+  }
   function setRawMembers(members, selected) {
     const options = [["", members?.length ? "选择 ZIP 内的文件" : "当前文件无需选择"]];
     for (const item of members || []) options.push([item.name, item.name + " · " + number(item.size) + " bytes"]);
@@ -2421,10 +2617,16 @@
   $("detailMode").onclick = () => setViewMode("detail");
   $("comparisonMode").onclick = () => setViewMode("comparison");
   $("linkageAnalysisMode").onclick = () => setViewMode("linkage");
+  $("footprintMode").onclick = () => setViewMode("footprint");
+  $("sdaMode").onclick = () => setViewMode("sda");
+  $("mrioComparisonMode").onclick = () => setViewMode("mrio");
   $("standardLoad").onclick = () => run(showStandard);
   $("rawLoad").onclick = () => run(loadRawPreview);
   $("comparisonLoad").onclick = () => run(showComparison);
   $("linkageAnalysisLoad").onclick = () => run(showLinkageAnalysis);
+  $("footprintLoad").onclick = () => run(showFootprint);
+  $("sdaLoad").onclick = () => run(showSda);
+  $("mrioComparisonLoad").onclick = () => run(showMrioComparison);
   for (const id of ["standardKind", "standardRowStart", "standardColumnStart", "standardPageSize"])
     $(id).onchange = () => {
       if (viewMode === "standard") run(showStandard);
@@ -2440,6 +2642,18 @@
   $("linkageBasis").onchange = () => {
     if (viewMode === "linkage") run(showLinkageAnalysis);
   };
+  for (const id of ["footprintCountry", "footprintSector", "footprintDemand"])
+    $(id).onchange = () => {
+      if (viewMode === "footprint") run(showFootprint);
+    };
+  for (const id of ["sdaYearA", "sdaYearB", "sdaMetric", "sdaSector", "sdaDemand"])
+    $(id).onchange = () => {
+      if (viewMode === "sda") run(showSda);
+    };
+  for (const id of ["mrioEntries", "mrioCountry", "mrioSector", "mrioDemand"])
+    $(id).onchange = () => {
+      if (viewMode === "mrio") run(showMrioComparison);
+    };
   $("dataTab").onclick = () => tab(false);
   $("toData").onclick = () => tab(false);
   $("analysisTab").onclick = () => tab(true);

@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from trade_view.input_output import (
+    advanced,
     comparison,
     export_value,
     linkage_analysis,
@@ -354,6 +355,111 @@ def linkage_analysis_view(
     except (KeyError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"revision": rev, "year": year, **result}
+
+
+@router.get(API + "/versions/{rev}/{year}/footprint")
+def footprint_view(
+    rev: int,
+    year: int,
+    request: Request,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    table = annual(request, rev, year)
+    try:
+        return advanced.footprint(
+            store(request),
+            rev,
+            year,
+            table,
+            country=country,
+            sector=sector,
+            demand=demand,
+        )
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _revision_for_year(database, selected: dict, source: str, year: int) -> int:
+    if selected.get("source") == source and year in selected.get("years", []):
+        return int(selected["id"])
+    return int(advanced._find_revision(database.catalog(), source, year))
+
+
+@router.get(API + "/versions/{rev}/structure-decomposition")
+def structure_decomposition_view(
+    rev: int,
+    request: Request,
+    year_a: int | None = None,
+    year_b: int | None = None,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+    metric: str = Query(default="output"),
+):
+    database = store(request)
+    catalog = database.catalog()
+    selected = next((item for item in catalog["versions"] if item["id"] == rev), None)
+    if selected is None:
+        raise HTTPException(404, "版本不存在")
+    source_years = sorted(
+        {
+            int(year)
+            for item in catalog["versions"]
+            if item["source"] == selected["source"]
+            for year in item.get("years", [])
+        }
+    )
+    if len(source_years) < 2:
+        raise HTTPException(422, "同一来源至少需要两个已入库年份")
+    year_a = int(year_a if year_a is not None else source_years[0])
+    year_b = int(year_b if year_b is not None else source_years[-1])
+    try:
+        rev_a = _revision_for_year(database, selected, selected["source"], year_a)
+        rev_b = _revision_for_year(database, selected, selected["source"], year_b)
+        table_a = database.annual(rev_a, year_a)
+        table_b = database.annual(rev_b, year_b)
+        return advanced.structural_decomposition(
+            database,
+            rev_a,
+            table_a,
+            year_a,
+            table_b,
+            rev_b,
+            year_b,
+            country=country,
+            sector=sector,
+            demand=demand,
+            metric=metric,
+        )
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/mrio-comparison")
+def mrio_comparison_view(
+    request: Request,
+    entries: str,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    pairs = []
+    for item in entries.split(","):
+        source, separator, year = item.partition(":")
+        if not separator or not source or not year:
+            raise HTTPException(422, "entries 格式应为 source:year,source:year")
+        try:
+            pairs.append((source, int(year)))
+        except ValueError as exc:
+            raise HTTPException(422, "MRIO 年份必须是整数") from exc
+    try:
+        return advanced.compare_mrio(
+            store(request), pairs, country=country, sector=sector, demand=demand
+        )
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get(API + "/versions/{rev}/{year}")
