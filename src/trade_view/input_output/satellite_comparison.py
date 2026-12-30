@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from typing import Any
 
 from . import satellite
@@ -82,6 +84,15 @@ def build(
         if account.get("indicators", {}).get(indicator, {}).get("unit") != unit:
             compatible = False
             reason = "环境指标单位在年份间不同"
+        first_source = first_meta.get("source")
+        current_source = meta.get("source")
+        if first_source and current_source and (
+            first_source.get("name"), first_source.get("provider"), first_source.get("edition")
+        ) != (
+            current_source.get("name"), current_source.get("provider"), current_source.get("edition")
+        ):
+            compatible = False
+            reason = "年份间的环境账户来源不同"
         result = None
         if compatible:
             try:
@@ -115,6 +126,7 @@ def build(
         "source": selected["source"],
         "indicator": indicator,
         "indicator_unit": unit,
+        "source": first_meta.get("source"),
         "country": country,
         "sector": sector,
         "demand": demand,
@@ -123,3 +135,47 @@ def build(
         "available_years": sorted(available),
         "method": "年度环境强度与 Leontief 足迹对比",
     }
+
+
+def csv_bytes(data: dict[str, Any]) -> bytes:
+    """Serialize a comparison result as a wide, audit-friendly CSV."""
+    output = io.StringIO(newline="")
+    fields = [
+        "indicator",
+        "indicator_unit",
+        "country",
+        "sector",
+        "demand",
+        "year",
+        "revision",
+        "satellite_id",
+        "compatible",
+        "reason",
+        "direct",
+        "embodied",
+        "total",
+        "foreign",
+    ]
+    writer = csv.DictWriter(output, fieldnames=fields)
+    writer.writeheader()
+    values = {series["code"]: series["values"] for series in data["series"]}
+    for index, year_row in enumerate(data["years"]):
+        writer.writerow(
+            {
+                "indicator": data["indicator"],
+                "indicator_unit": data["indicator_unit"],
+                "country": data["country"],
+                "sector": data["sector"],
+                "demand": data["demand"],
+                "year": year_row["year"],
+                "revision": year_row["revision"],
+                "satellite_id": year_row["satellite_id"],
+                "compatible": year_row["compatible"],
+                "reason": year_row["reason"] or "",
+                "direct": values["direct"][index],
+                "embodied": values["embodied"][index],
+                "total": values["total"][index],
+                "foreign": values["foreign"][index],
+            }
+        )
+    return output.getvalue().encode("utf-8-sig")

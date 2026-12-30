@@ -2189,15 +2189,36 @@
       const account = data.accounts?.[0];
       const indicators = account ? Object.entries(account.indicators).map(([key, value]) => [key, key + " · " + value.unit]) : [];
       setChoices($("environmentalIndicator"), indicators, $("environmentalIndicator").value || indicators[0]?.[0]);
+      await configureEnvironmentalSources(account);
       $("environmentalMode").disabled = t.basis === "import_use";
+      const sourceText = account?.source
+        ? ` · 来源 ${account.source.provider ? account.source.provider + " · " : ""}${account.source.name}${account.source.edition ? " · " + account.source.edition : ""}`
+        : " · 来源未登记";
       $("environmentalAccountHint").textContent = account
-        ? `已绑定账户 ${account.filename} · ${account.rows} 行 · ${indicators.length} 个指标 · SHA-256 ${account.sha}`
+        ? `已绑定账户 ${account.filename} · ${account.rows} 行 · ${indicators.length} 个指标 · SHA-256 ${account.sha}${sourceText}`
         : "当前版本尚未导入环境卫星账户。CSV 至少需要 sector_code、indicator、value 三列。";
       await configureEnvironmentalYears();
     } catch (error) {
       $("environmentalMode").disabled = t.basis === "import_use";
       $("environmentalAccountHint").textContent = "无法读取当前版本的环境卫星账户：" + error.message;
       setChoices($("environmentalYears"), []);
+      setChoices($("environmentalSdaYearA"), []);
+      setChoices($("environmentalSdaYearB"), []);
+    }
+  }
+  async function configureEnvironmentalSources(account) {
+    const data = await json("/satellite/sources");
+    const choices = [["", "未登记来源"], ...data.sources.map((source) => [
+      source.id,
+      [source.provider, source.name, source.edition].filter(Boolean).join(" · "),
+    ])];
+    setChoices($("environmentalSource"), choices, account?.source?.id || "");
+    if (account?.source) {
+      $("environmentalSourceName").value = account.source.name || "";
+      $("environmentalSourceProvider").value = account.source.provider || "";
+      $("environmentalSourceEdition").value = account.source.edition || "";
+      $("environmentalSourceUrl").value = account.source.url || "";
+      $("environmentalSourceNotes").value = account.source.notes || "";
     }
   }
   async function configureEnvironmentalYears() {
@@ -2219,6 +2240,8 @@
         "environmentalYears",
         keep.length ? keep : choices.slice(-Math.min(8, choices.length)).map(([key]) => key),
       );
+      setChoices($("environmentalSdaYearA"), choices, choices[0]?.[0]);
+      setChoices($("environmentalSdaYearB"), choices, choices.at(-1)?.[0]);
       $("environmentalTrendHint").textContent = choices.length
         ? `已发现 ${choices.length} 个可比较年份，可多选后绘制曲线。`
         : "当前指标没有可比较年份。";
@@ -2562,6 +2585,74 @@
       if (serial === environmentalTrendNumber) $("environmentalTrendHint").textContent = error.message;
     }
   }
+  async function exportEnvironmentalTrend() {
+    const indicator = $("environmentalIndicator").value;
+    const years = selectedValues("environmentalYears");
+    if (!indicator || !years.length) {
+      $("environmentalTrendHint").textContent = "请先选择环境指标和至少一个年份。";
+      return;
+    }
+    const params = new URLSearchParams({
+      indicator,
+      years: years.join(","),
+      country: $("environmentalCountry").value || "CN",
+      sector: $("environmentalSector").value || "ALL",
+      demand: $("environmentalDemand").value || "1",
+    });
+    const response = await request("/versions/" + $("version").value + "/environmental-comparison/export?" + params);
+    const url = URL.createObjectURL(await response.blob());
+    const anchor = el("a");
+    anchor.href = url;
+    anchor.download = "environmental-footprint-" + indicator + ".csv";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    $("environmentalTrendHint").textContent = "已导出当前多年度环境足迹 CSV。";
+  }
+  let environmentalSdaNumber = 0;
+  async function showEnvironmentalDecomposition() {
+    if (!table || $("environmentalMode").disabled) return;
+    const serial = ++environmentalSdaNumber;
+    const indicator = $("environmentalIndicator").value;
+    const yearA = $("environmentalSdaYearA").value;
+    const yearB = $("environmentalSdaYearB").value;
+    if (!indicator || !yearA || !yearB || yearA === yearB) {
+      $("environmentalSdaHint").textContent = "请选择两个不同的已绑定账户年份。";
+      return;
+    }
+    $("environmentalSdaHint").textContent = "正在计算环境足迹结构分解…";
+    try {
+      const params = new URLSearchParams({
+        indicator,
+        year_a: yearA,
+        year_b: yearB,
+        country: $("environmentalCountry").value || "CN",
+        sector: $("environmentalSector").value || "ALL",
+        demand: $("environmentalDemand").value || "1",
+      });
+      const data = await json("/versions/" + $("version").value + "/environmental-decomposition?" + params);
+      if (serial !== environmentalSdaNumber) return;
+      $("environmentalSdaSummary").replaceChildren(
+        metricCard("基准总足迹", number(data.total.baseline), data.indicator_unit),
+        metricCard("比较总足迹", number(data.total.target), data.indicator_unit),
+        metricCard("总变化", number(data.total.change), data.indicator_unit),
+        metricCard("残差", data.total.residual.toExponential(2), "分解核对"),
+      );
+      renderGrid(
+        $("environmentalSdaTable"),
+        ["分解因素", "总足迹贡献", "直接足迹贡献", "间接足迹贡献", "占总变化"],
+        data.components.map((component) => [
+          component.name,
+          number(component.total),
+          number(component.direct),
+          number(component.embodied),
+          data.total.change ? pct(component.total / data.total.change) : "—",
+        ]),
+      );
+      $("environmentalSdaHint").textContent = data.method + "。总足迹三项贡献相加后与年度变化核对。";
+    } catch (error) {
+      if (serial === environmentalSdaNumber) $("environmentalSdaHint").textContent = error.message;
+    }
+  }
   let sdaNumber = 0;
   async function showSda() {
     if (!table || $("sdaMode").disabled) return;
@@ -2763,6 +2854,8 @@
   $("footprintLoad").onclick = () => run(showFootprint);
   $("environmentalLoad").onclick = () => run(showEnvironmental);
   $("environmentalTrendLoad").onclick = () => run(showEnvironmentalTrend);
+  $("environmentalTrendExport").onclick = () => run(exportEnvironmentalTrend);
+  $("environmentalSdaLoad").onclick = () => run(showEnvironmentalDecomposition);
   $("satelliteTemplateButton").onclick = () =>
     run(async () => {
       const response = await request(path() + "/satellite/template");
@@ -2794,6 +2887,31 @@
     });
   $("sdaLoad").onclick = () => run(showSda);
   $("mrioComparisonLoad").onclick = () => run(showMrioComparison);
+  $("satelliteSourceRefresh").onclick = () =>
+    run(async () => {
+      const data = await json(path() + "/satellite");
+      await configureEnvironmentalSources(data.accounts?.[0]);
+      $("satelliteSourceHint").textContent = "来源目录已刷新。";
+    });
+  $("satelliteSourceSave").onclick = () =>
+    run(async () => {
+      const source = await (
+        await request("/satellite/sources", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: $("environmentalSourceName").value,
+            provider: $("environmentalSourceProvider").value,
+            edition: $("environmentalSourceEdition").value,
+            url: $("environmentalSourceUrl").value,
+            notes: $("environmentalSourceNotes").value,
+          }),
+        })
+      ).json();
+      await configureEnvironmentalSources({ source });
+      $("environmentalSource").value = String(source.id);
+      $("satelliteSourceHint").textContent = "来源已保存，可在下次导入时绑定。";
+    });
   $("satelliteImportButton").onclick = () => $("satelliteUpload").click();
   $("satelliteUpload").onchange = () =>
     run(async () => {
@@ -2812,8 +2930,11 @@
         return;
       }
       $("environmentalAccountHint").textContent = "正在导入环境卫星账户 " + file.name + "…";
+      const sourceQuery = $("environmentalSource").value
+        ? "?source_id=" + encodeURIComponent($("environmentalSource").value)
+        : "";
       const result = await (
-        await request(path() + "/satellite/import", {
+        await request(path() + "/satellite/import" + sourceQuery, {
           method: "POST",
           body: file,
           headers: { "X-Filename": encodeURIComponent(file.name) },

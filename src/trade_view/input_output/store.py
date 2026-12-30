@@ -132,12 +132,22 @@ class Store:
             CREATE TABLE IF NOT EXISTS import_attempt(
                 id INTEGER PRIMARY KEY, source TEXT NOT NULL, filename TEXT NOT NULL,
                 status TEXT NOT NULL, message TEXT NOT NULL, finished TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+            CREATE TABLE IF NOT EXISTS satellite_source(
+                id INTEGER PRIMARY KEY, name TEXT NOT NULL, provider TEXT NOT NULL DEFAULT '',
+                edition TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+                created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(name,provider,edition));
             CREATE TABLE IF NOT EXISTS satellite_revision(
                 id INTEGER PRIMARY KEY, base_revision INTEGER NOT NULL, year INTEGER NOT NULL,
                 sha TEXT NOT NULL, filename TEXT NOT NULL, acquired TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                original BLOB NOT NULL, data BLOB NOT NULL,
+                original BLOB NOT NULL, data BLOB NOT NULL, source_id INTEGER,
                 UNIQUE(base_revision,year,sha), FOREIGN KEY(base_revision) REFERENCES revision(id));
             """)
+            satellite_columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(satellite_revision)")
+            }
+            if "source_id" not in satellite_columns:
+                db.execute("ALTER TABLE satellite_revision ADD COLUMN source_id INTEGER")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=20)
@@ -428,8 +438,58 @@ class Store:
                 (key, filename, status, message),
             )
 
-    def install_satellite(self, revision, year, payload, name):
+    def satellite_sources(self):
+        with closing(self.connect()) as db:
+            rows = db.execute(
+                "SELECT id,name,provider,edition,url,notes,created FROM satellite_source "
+                "ORDER BY provider,name,edition,id"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_satellite_source(self, name, provider="", edition="", url="", notes=""):
+        values = {
+            "name": str(name or "").strip(),
+            "provider": str(provider or "").strip(),
+            "edition": str(edition or "").strip(),
+            "url": str(url or "").strip(),
+            "notes": str(notes or "").strip(),
+        }
+        if not values["name"]:
+            raise ValueError("环境账户来源名称不能为空")
+        if any(len(values[key]) > limit for key, limit in (("name", 160), ("provider", 160), ("edition", 120), ("url", 1000), ("notes", 2000))):
+            raise ValueError("环境账户来源字段过长")
+        with closing(self.connect()) as db, db:
+            row = db.execute(
+                "SELECT id FROM satellite_source WHERE name=? AND provider=? AND edition=?",
+                (values["name"], values["provider"], values["edition"]),
+            ).fetchone()
+            if row:
+                source_id = row[0]
+                db.execute(
+                    "UPDATE satellite_source SET url=?,notes=? WHERE id=?",
+                    (values["url"], values["notes"], source_id),
+                )
+            else:
+                source_id = db.execute(
+                    "INSERT INTO satellite_source(name,provider,edition,url,notes) VALUES(?,?,?,?,?)",
+                    tuple(values[key] for key in ("name", "provider", "edition", "url", "notes")),
+                ).lastrowid
+        return next(item for item in self.satellite_sources() if item["id"] == source_id)
+
+    def _satellite_source(self, db, source_id):
+        if source_id is None:
+            return None
+        row = db.execute(
+            "SELECT id,name,provider,edition,url,notes,created FROM satellite_source WHERE id=?",
+            (int(source_id),),
+        ).fetchone()
+        if not row:
+            raise KeyError("环境账户来源不存在")
+        return dict(row)
+
+    def install_satellite(self, revision, year, payload, name, source_id=None):
         table = self.annual(revision, year)
+        source_id = int(source_id) if source_id is not None else None
         account = satellite.parse(name, payload, table)
         report = satellite.validation_report(account, table)
         if not report["valid"]:
@@ -447,53 +507,63 @@ class Store:
             compresslevel=3,
         )
         with closing(self.connect()) as db, db:
+            source = self._satellite_source(db, source_id)
             old = db.execute(
-                "SELECT id FROM satellite_revision WHERE base_revision=? AND year=? AND sha=?",
+                "SELECT id,source_id FROM satellite_revision WHERE base_revision=? AND year=? AND sha=?",
                 (revision, year, digest),
             ).fetchone()
             if old:
-                return {"satellite_id": old[0], "added": False, **satellite.metadata(account, old[0])}
+                if source_id is not None and old["source_id"] is None:
+                    db.execute("UPDATE satellite_revision SET source_id=? WHERE id=?", (source_id, old["id"]))
+                result = {"satellite_id": old["id"], "added": False, **satellite.metadata(account, old["id"])}
+                result["source"] = source or self._satellite_source(db, old["source_id"])
+                return result
             cur = db.execute(
-                "INSERT INTO satellite_revision(base_revision,year,sha,filename,original,data) VALUES(?,?,?,?,?,?)",
-                (revision, year, digest, Path(name).name, payload, packed),
+                "INSERT INTO satellite_revision(base_revision,year,sha,filename,original,data,source_id) VALUES(?,?,?,?,?,?,?)",
+                (revision, year, digest, Path(name).name, payload, packed, source_id),
             )
             account_id = cur.lastrowid
-        return {"satellite_id": account_id, "added": True, **satellite.metadata(account, account_id)}
+        result = {"satellite_id": account_id, "added": True, **satellite.metadata(account, account_id)}
+        result["source"] = source
+        return result
 
     def satellite(self, revision, year, account_id=None):
         with closing(self.connect()) as db:
             if account_id is None:
                 row = db.execute(
-                    "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                    "SELECT id,filename,sha,acquired,data,source_id FROM satellite_revision "
                     "WHERE base_revision=? AND year=? ORDER BY id DESC LIMIT 1",
                     (revision, year),
                 ).fetchone()
             else:
                 row = db.execute(
-                    "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                    "SELECT id,filename,sha,acquired,data,source_id FROM satellite_revision "
                     "WHERE id=? AND base_revision=? AND year=?",
                     (account_id, revision, year),
                 ).fetchone()
+            source = self._satellite_source(db, row["source_id"]) if row else None
         if not row:
             raise KeyError("环境卫星账户不存在")
         account = json.loads(gzip.decompress(row["data"]))
         meta = satellite.metadata(account, row["id"])
         meta.update(filename=row["filename"], sha=row["sha"], acquired=row["acquired"])
+        meta["source"] = source
         return account, meta
 
     def satellite_versions(self, revision, year):
         with closing(self.connect()) as db:
             rows = db.execute(
-                "SELECT id,filename,sha,acquired,data FROM satellite_revision "
+                "SELECT id,filename,sha,acquired,data,source_id FROM satellite_revision "
                 "WHERE base_revision=? AND year=? ORDER BY id DESC",
                 (revision, year),
             ).fetchall()
-        result = []
-        for row in rows:
-            account = json.loads(gzip.decompress(row["data"]))
-            item = satellite.metadata(account, row["id"])
-            item.update(filename=row["filename"], sha=row["sha"], acquired=row["acquired"])
-            result.append(item)
+            result = []
+            for row in rows:
+                account = json.loads(gzip.decompress(row["data"]))
+                item = satellite.metadata(account, row["id"])
+                item.update(filename=row["filename"], sha=row["sha"], acquired=row["acquired"])
+                item["source"] = self._satellite_source(db, row["source_id"])
+                result.append(item)
         return result
 
     def catalog(self):

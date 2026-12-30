@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from trade_view.input_output import (
     advanced,
     comparison,
+    environmental_decomposition,
     export_value,
     linkage_analysis,
     nbs,
@@ -393,8 +394,33 @@ def satellite_catalog(rev: int, year: int, request: Request):
     }
 
 
+@router.get(API + "/satellite/sources")
+def satellite_sources(request: Request):
+    return {"sources": store(request).satellite_sources()}
+
+
+@router.post(API + "/satellite/sources")
+async def satellite_source_create(request: Request):
+    try:
+        body = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, "环境账户来源必须是 JSON") from exc
+    if not isinstance(body, dict):
+        raise HTTPException(422, "环境账户来源必须是对象")
+    try:
+        return store(request).create_satellite_source(
+            body.get("name"),
+            body.get("provider", ""),
+            body.get("edition", ""),
+            body.get("url", ""),
+            body.get("notes", ""),
+        )
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.post(API + "/versions/{rev}/{year}/satellite/import")
-async def satellite_import(rev: int, year: int, request: Request):
+async def satellite_import(rev: int, year: int, request: Request, source_id: int | None = Query(default=None, ge=1)):
     annual(request, rev, year)
     limit = 64 * 1024**2
     with TemporaryFile() as handle:
@@ -409,7 +435,7 @@ async def satellite_import(rev: int, year: int, request: Request):
         name = supplied if supplied and all(c.isprintable() for c in supplied) else "satellite.csv"
         try:
             return await run_in_threadpool(
-                store(request).install_satellite, rev, year, handle.read(), name
+                store(request).install_satellite, rev, year, handle.read(), name, source_id
             )
         except (KeyError, ValueError, OSError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -496,6 +522,65 @@ def environmental_comparison_view(
         )
     except HTTPException:
         raise
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/environmental-comparison/export")
+def environmental_comparison_export(
+    rev: int,
+    request: Request,
+    indicator: str,
+    years: str | None = None,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    try:
+        selected_years = _csv_query(years, "年份", 30)
+        data = satellite_comparison.build(
+            store(request),
+            rev,
+            indicator=indicator,
+            years=[int(year) for year in selected_years] if selected_years else None,
+            country=country,
+            sector=sector,
+            demand=demand,
+        )
+        filename = f"environmental-footprint-{indicator}.csv"
+        return Response(
+            satellite_comparison.csv_bytes(data),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except HTTPException:
+        raise
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/environmental-decomposition")
+def environmental_decomposition_view(
+    rev: int,
+    request: Request,
+    indicator: str,
+    year_a: int,
+    year_b: int,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    try:
+        return environmental_decomposition.build(
+            store(request),
+            rev,
+            year_a=year_a,
+            year_b=year_b,
+            indicator=indicator,
+            country=country,
+            sector=sector,
+            demand=demand,
+        )
     except (KeyError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
