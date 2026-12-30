@@ -18,6 +18,7 @@ from trade_view.input_output import (
     production,
     raw_preview,
     satellite,
+    satellite_comparison,
 )
 from trade_view.input_output.analysis import import_share, matrix, sector
 from trade_view.input_output.catalog import (
@@ -414,6 +415,36 @@ async def satellite_import(rev: int, year: int, request: Request):
             raise HTTPException(422, str(exc)) from exc
 
 
+@router.get(API + "/versions/{rev}/{year}/satellite/template")
+def satellite_template(rev: int, year: int, request: Request):
+    table = annual(request, rev, year)
+    return Response(
+        satellite.template_csv(table),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=tradeview-satellite-template.csv"},
+    )
+
+
+@router.post(API + "/versions/{rev}/{year}/satellite/validate")
+async def satellite_validate(rev: int, year: int, request: Request):
+    table = annual(request, rev, year)
+    limit = 64 * 1024**2
+    with TemporaryFile() as handle:
+        async for block in request.stream():
+            if handle.tell() + len(block) > limit:
+                raise HTTPException(413, "环境卫星账户文件超过 64 MiB")
+            handle.write(block)
+        handle.seek(0)
+        name = Path(
+            unquote(request.headers.get("X-Filename", "")).replace(chr(92), "/")
+        ).name[:180] or "satellite.csv"
+        try:
+            account = await run_in_threadpool(satellite.parse, name, handle.read(), table)
+            return satellite.validation_report(account, table)
+        except (KeyError, ValueError, OSError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+
 @router.get(API + "/versions/{rev}/{year}/environmental-footprint")
 def environmental_footprint_view(
     rev: int,
@@ -438,6 +469,33 @@ def environmental_footprint_view(
             sector=sector,
             demand=demand,
         )
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get(API + "/versions/{rev}/environmental-comparison")
+def environmental_comparison_view(
+    rev: int,
+    request: Request,
+    indicator: str,
+    years: str | None = None,
+    country: str = "CN",
+    sector: str = "ALL",
+    demand: float = Query(default=1, gt=0, le=1e12, allow_inf_nan=False),
+):
+    try:
+        selected_years = _csv_query(years, "年份", 30)
+        return satellite_comparison.build(
+            store(request),
+            rev,
+            indicator=indicator,
+            years=[int(year) for year in selected_years] if selected_years else None,
+            country=country,
+            sector=sector,
+            demand=demand,
+        )
+    except HTTPException:
+        raise
     except (KeyError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
 

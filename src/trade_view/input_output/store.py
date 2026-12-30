@@ -431,6 +431,14 @@ class Store:
     def install_satellite(self, revision, year, payload, name):
         table = self.annual(revision, year)
         account = satellite.parse(name, payload, table)
+        report = satellite.validation_report(account, table)
+        if not report["valid"]:
+            missing = ", ".join(
+                f"{indicator} 缺少 {len(rows)} 行"
+                for indicator, rows in report["missing"].items()
+            )
+            raise ValueError("环境卫星账户模板校验失败：" + missing)
+        account["validation"] = report
         account["base_revision"] = revision
         account["year"] = year
         digest = hashlib.sha256(payload).hexdigest()

@@ -1,5 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
+import gzip
+import json
 
 import pytest
 from fastapi import FastAPI
@@ -63,3 +65,65 @@ def test_environmental_footprint_endpoint_returns_direct_and_embodied_values(tmp
     body = response.json()
     assert body["total"] > body["direct"] > 0
     assert body["embodied"] == pytest.approx(body["total"] - body["direct"])
+
+
+def test_satellite_template_and_validation_endpoint(tmp_path):
+    store = Store(tmp_path)
+    revision = store.install("nbs-2023", EXAMPLE.read_bytes(), "yearbook.zip")["revision"]
+    table = store.annual(revision, 2023)
+    app = FastAPI()
+    app.include_router(router)
+    app.state.cfg = SimpleNamespace(data_dir=tmp_path)
+    app.state.job_manager = SimpleNamespace(list_jobs=lambda **kw: [])
+    with TestClient(app) as client:
+        template = client.get(f"{API}/versions/{revision}/2023/satellite/template")
+        validation = client.post(
+            f"{API}/versions/{revision}/2023/satellite/validate",
+            content=_csv_for(table),
+            headers={"X-Filename": "satellite.csv"},
+        )
+        incomplete = client.post(
+            f"{API}/versions/{revision}/2023/satellite/validate",
+            content=b"sector_code,indicator,value\nS01,co2,1\n",
+            headers={"X-Filename": "incomplete.csv"},
+        )
+    assert template.status_code == 200
+    assert template.headers["content-type"].startswith("text/csv")
+    assert template.content.startswith(b"\xef\xbb\xbfsector_code,sector_name")
+    assert validation.status_code == 200
+    assert validation.json()["valid"] is True
+    assert validation.json()["expected_rows_per_indicator"] == len(table["codes"])
+    assert incomplete.status_code == 200
+    assert incomplete.json()["valid"] is False
+    assert incomplete.json()["missing"]["co2"]
+
+
+def test_environmental_comparison_returns_multi_year_series(tmp_path):
+    store = Store(tmp_path)
+    revision = store.install("nbs-2023", EXAMPLE.read_bytes(), "yearbook.zip")["revision"]
+    table = store.annual(revision, 2023)
+    store.install_satellite(revision, 2023, _csv_for(table), "satellite-2023.csv")
+    older = dict(table)
+    older["year"] = 2022
+    with store.connect() as db:
+        db.execute(
+            "INSERT INTO annual(revision,year,data) VALUES(?,?,?)",
+            (revision, 2022, gzip.compress(json.dumps(older, ensure_ascii=False).encode())),
+        )
+    store.install_satellite(revision, 2022, _csv_for(older), "satellite-2022.csv")
+    app = FastAPI()
+    app.include_router(router)
+    app.state.cfg = SimpleNamespace(data_dir=tmp_path)
+    app.state.job_manager = SimpleNamespace(list_jobs=lambda **kw: [])
+    with TestClient(app) as client:
+        response = client.get(
+            f"{API}/versions/{revision}/environmental-comparison",
+            params={"indicator": "co2", "years": "2022,2023", "sector": "S09"},
+        )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [row["year"] for row in body["years"]] == [2022, 2023]
+    assert all(row["compatible"] for row in body["years"])
+    total = next(series for series in body["series"] if series["code"] == "total")
+    assert len(total["values"]) == 2
+    assert all(value is not None and value > 0 for value in total["values"])

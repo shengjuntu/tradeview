@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import csv
 import re
 from pathlib import Path
 from typing import Any
@@ -161,7 +162,59 @@ def metadata(account: dict[str, Any], account_id: int | None = None) -> dict[str
         "world": account.get("world", False),
         "indicators": account.get("indicators", {}),
         "rows": len(account.get("rows", [])),
+        "validation": account.get("validation"),
     }
+
+
+def _expected_keys(table: dict[str, Any]) -> list[tuple[str, str]]:
+    countries = table.get("countries") or [""]
+    return [(country, code) for country in countries for code in table.get("codes", [])]
+
+
+def validation_report(account: dict[str, Any], table: dict[str, Any]) -> dict[str, Any]:
+    expected = set(_expected_keys(table))
+    missing = {}
+    for indicator in account.get("indicators", {}):
+        found = {
+            (row.get("country", ""), row["code"])
+            for row in account.get("rows", [])
+            if row["indicator"] == indicator
+        }
+        absent = sorted(expected - found)
+        if absent:
+            missing[indicator] = [
+                {"country": country, "sector_code": code} for country, code in absent
+            ]
+    return {
+        "valid": not missing,
+        "expected_rows_per_indicator": len(expected),
+        "indicators": sorted(account.get("indicators", {})),
+        "rows": len(account.get("rows", [])),
+        "missing": missing,
+        "message": "账户完整，可以用于足迹分析" if not missing else "部分指标缺少行业或经济体，无法计算完整足迹",
+    }
+
+
+def template_csv(table: dict[str, Any]) -> bytes:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    world_table = bool(table.get("countries"))
+    header = ["sector_code", "sector_name"]
+    if world_table:
+        header.append("country")
+    header.extend(["indicator", "unit", "value"])
+    writer.writerow(header)
+    samples = (("co2", "kg CO2e per output"), ("water", "m3 per output"))
+    countries = table.get("countries") or [""]
+    for indicator, unit in samples:
+        for country in countries:
+            for code, name in zip(table.get("codes", []), table.get("names", [])):
+                values = [code, name]
+                if world_table:
+                    values.append(country)
+                values.extend([indicator, unit, ""])
+                writer.writerow(values)
+    return output.getvalue().encode("utf-8-sig")
 
 
 def _factor_map(account: dict[str, Any], indicator: str) -> tuple[dict[tuple[str, str], float], str]:

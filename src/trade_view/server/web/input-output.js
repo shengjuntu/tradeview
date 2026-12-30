@@ -124,7 +124,10 @@
     if (mode === "comparison" && table) run(showComparison);
     if (mode === "linkage" && table) run(showLinkageAnalysis);
     if (mode === "footprint" && table) run(showFootprint);
-    if (mode === "environmental" && table) run(showEnvironmental);
+    if (mode === "environmental" && table) {
+      run(showEnvironmental);
+      run(showEnvironmentalTrend);
+    }
     if (mode === "sda" && table) run(showSda);
     if (mode === "mrio") run(showMrioComparison);
   }
@@ -2190,9 +2193,38 @@
       $("environmentalAccountHint").textContent = account
         ? `已绑定账户 ${account.filename} · ${account.rows} 行 · ${indicators.length} 个指标 · SHA-256 ${account.sha}`
         : "当前版本尚未导入环境卫星账户。CSV 至少需要 sector_code、indicator、value 三列。";
+      await configureEnvironmentalYears();
     } catch (error) {
       $("environmentalMode").disabled = t.basis === "import_use";
       $("environmentalAccountHint").textContent = "无法读取当前版本的环境卫星账户：" + error.message;
+      setChoices($("environmentalYears"), []);
+    }
+  }
+  async function configureEnvironmentalYears() {
+    const indicator = $("environmentalIndicator").value;
+    if (!indicator) {
+      setChoices($("environmentalYears"), []);
+      $("environmentalTrendHint").textContent = "导入环境卫星账户后选择年份。";
+      return;
+    }
+    try {
+      const data = await json(
+        "/versions/" + $("version").value + "/environmental-comparison?indicator=" + encodeURIComponent(indicator),
+      );
+      const choices = data.available_years.map((year) => [year, String(year)]);
+      const previous = selectedValues("environmentalYears");
+      setChoices($("environmentalYears"), choices);
+      const keep = previous.filter((year) => choices.some(([key]) => String(key) === String(year)));
+      selectMultiple(
+        "environmentalYears",
+        keep.length ? keep : choices.slice(-Math.min(8, choices.length)).map(([key]) => key),
+      );
+      $("environmentalTrendHint").textContent = choices.length
+        ? `已发现 ${choices.length} 个可比较年份，可多选后绘制曲线。`
+        : "当前指标没有可比较年份。";
+    } catch (error) {
+      setChoices($("environmentalYears"), []);
+      $("environmentalTrendHint").textContent = error.message;
     }
   }
   function comparisonText(metric, value) {
@@ -2205,8 +2237,8 @@
       node.setAttribute(key, value);
     return node;
   };
-  function drawComparisonChart(data) {
-    const target = $("comparisonChart");
+  function drawComparisonChart(data, targetId = "comparisonChart") {
+    const target = $(targetId);
     target.replaceChildren();
     const points = data.series.flatMap((series) =>
       series.values.filter((value) => value != null && Number.isFinite(value)),
@@ -2490,6 +2522,46 @@
       if (serial === environmentalNumber) $("environmentalHint").textContent = error.message;
     }
   }
+  let environmentalTrendNumber = 0;
+  async function showEnvironmentalTrend() {
+    if (!table || $("environmentalMode").disabled) return;
+    const serial = ++environmentalTrendNumber;
+    const indicator = $("environmentalIndicator").value;
+    const years = selectedValues("environmentalYears");
+    if (!indicator || !years.length) {
+      $("environmentalTrendHint").textContent = "请先选择环境指标和至少一个年份。";
+      $("environmentalTrendChart").replaceChildren();
+      $("environmentalTrendTable").replaceChildren();
+      return;
+    }
+    $("environmentalTrendHint").textContent = "正在整理多年度环境足迹…";
+    try {
+      const params = new URLSearchParams({
+        indicator,
+        years: years.join(","),
+        country: $("environmentalCountry").value || "CN",
+        sector: $("environmentalSector").value || "ALL",
+        demand: $("environmentalDemand").value || "1",
+      });
+      const data = await json("/versions/" + $("version").value + "/environmental-comparison?" + params);
+      if (serial !== environmentalTrendNumber) return;
+      drawComparisonChart(data, "environmentalTrendChart");
+      renderGrid(
+        $("environmentalTrendTable"),
+        ["指标", ...data.years.map((row) => row.year)],
+        data.series.map((series) => [
+          series.name,
+          ...series.values.map((value) => (value == null ? "—" : comparisonText("environment", value))),
+        ]),
+      );
+      const incompatible = data.years.filter((row) => !row.compatible);
+      $("environmentalTrendHint").textContent = incompatible.length
+        ? `已绘制 ${data.indicator}。${incompatible.length} 个年份因口径或单位不一致而留空。`
+        : `已绘制 ${data.indicator} 多年度曲线，单位为 ${data.indicator_unit}。`;
+    } catch (error) {
+      if (serial === environmentalTrendNumber) $("environmentalTrendHint").textContent = error.message;
+    }
+  }
   let sdaNumber = 0;
   async function showSda() {
     if (!table || $("sdaMode").disabled) return;
@@ -2690,6 +2762,36 @@
   $("linkageAnalysisLoad").onclick = () => run(showLinkageAnalysis);
   $("footprintLoad").onclick = () => run(showFootprint);
   $("environmentalLoad").onclick = () => run(showEnvironmental);
+  $("environmentalTrendLoad").onclick = () => run(showEnvironmentalTrend);
+  $("satelliteTemplateButton").onclick = () =>
+    run(async () => {
+      const response = await request(path() + "/satellite/template");
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = el("a");
+      anchor.href = url;
+      anchor.download = "tradeview-satellite-template.csv";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      $("environmentalAccountHint").textContent = "已下载当前投入产出版本的环境卫星账户模板。";
+    });
+  $("satelliteValidateButton").onclick = () =>
+    run(async () => {
+      const file = $("satelliteUpload").files[0];
+      if (!file) {
+        $("environmentalAccountHint").textContent = "请先选择环境卫星账户文件。";
+        return;
+      }
+      const report = await (
+        await request(path() + "/satellite/validate", {
+          method: "POST",
+          body: file,
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+        })
+      ).json();
+      $("environmentalAccountHint").textContent = report.valid
+        ? `校验通过：${report.rows} 行，${report.indicators.length} 个指标，可导入当前版本。`
+        : `校验未通过：${report.message}`;
+    });
   $("sdaLoad").onclick = () => run(showSda);
   $("mrioComparisonLoad").onclick = () => run(showMrioComparison);
   $("satelliteImportButton").onclick = () => $("satelliteUpload").click();
@@ -2697,6 +2799,18 @@
     run(async () => {
       const file = $("satelliteUpload").files[0];
       if (!file || !table) return;
+      $("environmentalAccountHint").textContent = "正在校验环境卫星账户 " + file.name + "…";
+      const validation = await (
+        await request(path() + "/satellite/validate", {
+          method: "POST",
+          body: file,
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+        })
+      ).json();
+      if (!validation.valid) {
+        $("environmentalAccountHint").textContent = "校验未通过：" + validation.message;
+        return;
+      }
       $("environmentalAccountHint").textContent = "正在导入环境卫星账户 " + file.name + "…";
       const result = await (
         await request(path() + "/satellite/import", {
@@ -2709,6 +2823,7 @@
         ? "环境卫星账户已绑定当前版本"
         : "相同环境卫星账户已存在于当前版本";
       await configureEnvironmentalControls(table);
+      await showEnvironmentalTrend();
     });
   for (const id of ["standardKind", "standardRowStart", "standardColumnStart", "standardPageSize"])
     $(id).onchange = () => {
@@ -2731,8 +2846,19 @@
     };
   for (const id of ["environmentalIndicator", "environmentalCountry", "environmentalSector", "environmentalDemand"])
     $(id).onchange = () => {
-      if (viewMode === "environmental") run(showEnvironmental);
+      if (id === "environmentalIndicator")
+        run(async () => {
+          await configureEnvironmentalYears();
+          if (viewMode === "environmental") await showEnvironmentalTrend();
+        });
+      if (viewMode === "environmental") {
+        run(showEnvironmental);
+        if (id !== "environmentalIndicator") run(showEnvironmentalTrend);
+      }
     };
+  $("environmentalYears").onchange = () => {
+    if (viewMode === "environmental") run(showEnvironmentalTrend);
+  };
   for (const id of ["sdaYearA", "sdaYearB", "sdaMetric", "sdaSector", "sdaDemand"])
     $(id).onchange = () => {
       if (viewMode === "sda") run(showSda);
