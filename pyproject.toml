@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trade-view"
-version = "5.45.0"
+version = "5.46.0"
 description = "TradeView data collection server, research APIs and operations console"
 readme = "README.md"
 license = "MIT"

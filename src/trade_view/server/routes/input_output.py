@@ -17,9 +17,11 @@ from trade_view.input_output import (
     nbs,
     processing,
     production,
+    pymrio_adapter,
     raw_preview,
     satellite,
     satellite_comparison,
+    world,
 )
 from trade_view.input_output.analysis import import_share, matrix, sector
 from trade_view.input_output.catalog import (
@@ -29,8 +31,6 @@ from trade_view.input_output.catalog import (
     default_year,
 )
 from trade_view.input_output.linkages import InsufficientData, analyse
-from trade_view.input_output import pymrio_adapter
-from trade_view.input_output import world
 from trade_view.input_output.store import Store, download, file_limit
 from trade_view.server.jobs import ActiveJobConflict
 
@@ -392,6 +392,23 @@ def satellite_catalog(rev: int, year: int, request: Request):
         "year": year,
         "accounts": store(request).satellite_versions(rev, year),
     }
+
+
+@router.get(API + "/versions/{rev}/{year}/satellite/audit")
+def satellite_audit(rev: int, year: int, request: Request):
+    table = annual(request, rev, year)
+    database = store(request)
+    try:
+        account, meta = database.satellite(rev, year)
+        return satellite.audit_report(account, table, meta.get("source")) | {
+            "revision": rev,
+            "year": year,
+            "satellite_id": meta["id"],
+            "filename": meta["filename"],
+            "sha": meta["sha"],
+        }
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.get(API + "/satellite/sources")

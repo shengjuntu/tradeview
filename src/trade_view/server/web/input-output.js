@@ -2537,12 +2537,47 @@
       );
       renderGrid(
         $("environmentalTable"),
-        worldFootprint ? ["来源经济体", "环境强度", "足迹贡献"] : ["行业", "环境强度", "足迹贡献"],
-        data.rows.map((row) => [row.code + (row.name && row.name !== row.code ? " " + row.name : ""), row.intensity == null ? "—" : number(row.intensity), number(row.footprint)]),
+        worldFootprint ? ["排名", "来源经济体", "环境强度", "足迹贡献", "占比", "累计占比"] : ["排名", "行业", "环境强度", "足迹贡献", "占比", "累计占比"],
+        data.rows.map((row) => [row.rank, row.code + (row.name && row.name !== row.code ? " " + row.name : ""), row.intensity == null ? "—" : number(row.intensity), number(row.footprint), pct(row.share), pct(row.cumulative_share)]),
       );
       $("environmentalHint").textContent = data.method + "。指标单位为 " + data.indicator_unit + "。";
     } catch (error) {
       if (serial === environmentalNumber) $("environmentalHint").textContent = error.message;
+    }
+  }
+  let environmentalAuditNumber = 0;
+  async function showEnvironmentalAudit() {
+    if (!table || $("environmentalMode").disabled) return;
+    const serial = ++environmentalAuditNumber;
+    $("environmentalAuditHint").textContent = "正在检查环境账户覆盖率和来源记录…";
+    try {
+      const data = await json(path() + "/satellite/audit");
+      if (serial !== environmentalAuditNumber) return;
+      $("environmentalAuditSummary").replaceChildren(
+        metricCard("账户状态", data.ready ? "可分析" : data.valid ? "需补来源" : "需修复", data.source_registered ? "来源已登记" : "来源未登记"),
+        metricCard("指标数量", data.indicators.length, "已解析指标"),
+        metricCard("预期覆盖", data.expected_rows_per_indicator, "每指标行数"),
+        metricCard("账户行数", data.rows, "长表记录"),
+      );
+      renderGrid(
+        $("environmentalAuditTable"),
+        ["指标", "单位", "覆盖率", "缺失行", "经济体数", "行业数", "最小值", "最大值", "均值", "负值数"],
+        data.indicators.map((item) => [
+          item.indicator,
+          item.unit,
+          pct(item.coverage),
+          item.missing_rows,
+          item.countries,
+          item.sectors,
+          number(item.min),
+          number(item.max),
+          number(item.mean),
+          item.negative_values,
+        ]),
+      );
+      $("environmentalAuditHint").textContent = data.message;
+    } catch (error) {
+      if (serial === environmentalAuditNumber) $("environmentalAuditHint").textContent = error.message;
     }
   }
   let environmentalTrendNumber = 0;
@@ -2853,6 +2888,7 @@
   $("linkageAnalysisLoad").onclick = () => run(showLinkageAnalysis);
   $("footprintLoad").onclick = () => run(showFootprint);
   $("environmentalLoad").onclick = () => run(showEnvironmental);
+  $("satelliteAuditButton").onclick = () => run(showEnvironmentalAudit);
   $("environmentalTrendLoad").onclick = () => run(showEnvironmentalTrend);
   $("environmentalTrendExport").onclick = () => run(exportEnvironmentalTrend);
   $("environmentalSdaLoad").onclick = () => run(showEnvironmentalDecomposition);

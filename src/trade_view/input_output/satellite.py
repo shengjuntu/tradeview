@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import io
-import json
 import csv
+import io
 import re
 from pathlib import Path
 from typing import Any
@@ -71,7 +70,7 @@ def _read_frame(filename: str, payload: bytes) -> pd.DataFrame:
         except BadZipFile as exc:
             raise SatelliteAccountError("卫星账户 ZIP 文件损坏") from exc
     try:
-        if name.endswith(".csv") or name.endswith(".txt"):
+        if name.endswith((".csv", ".txt")):
             return pd.read_csv(io.BytesIO(body))
         if name.endswith((".xlsx", ".xlsm", ".xls")):
             return pd.read_excel(io.BytesIO(body), sheet_name=0)
@@ -195,6 +194,53 @@ def validation_report(account: dict[str, Any], table: dict[str, Any]) -> dict[st
     }
 
 
+def audit_report(account: dict[str, Any], table: dict[str, Any], source: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Summarize account coverage and factor ranges for an auditable import."""
+    validation = validation_report(account, table)
+    expected = validation["expected_rows_per_indicator"]
+    rows = []
+    world_table = bool(table.get("countries"))
+    for indicator in validation["indicators"]:
+        indicator_rows = [row for row in account.get("rows", []) if row["indicator"] == indicator]
+        values = np.asarray([row["value"] for row in indicator_rows], dtype=float)
+        countries = sorted({row.get("country", "") for row in indicator_rows if row.get("country", "")})
+        sectors = sorted({row["code"] for row in indicator_rows})
+        missing = validation["missing"].get(indicator, [])
+        rows.append(
+            {
+                "indicator": indicator,
+                "unit": account["indicators"][indicator]["unit"],
+                "rows": len(indicator_rows),
+                "expected_rows": expected,
+                "coverage": len(indicator_rows) / expected if expected else None,
+                "missing_rows": len(missing),
+                "countries": len(countries) if world_table else 1,
+                "sectors": len(sectors),
+                "min": float(values.min()) if len(values) else None,
+                "max": float(values.max()) if len(values) else None,
+                "mean": float(values.mean()) if len(values) else None,
+                "negative_values": int((values < 0).sum()) if len(values) else 0,
+            }
+        )
+    warnings = []
+    if not source:
+        warnings.append("账户尚未绑定来源记录")
+    if not validation["valid"]:
+        warnings.append(validation["message"])
+    return {
+        "valid": validation["valid"],
+        "ready": validation["valid"] and bool(source),
+        "source_registered": bool(source),
+        "source": source,
+        "world": world_table,
+        "expected_rows_per_indicator": expected,
+        "indicators": rows,
+        "rows": validation["rows"],
+        "warnings": warnings,
+        "message": "账户完整且来源已登记" if not warnings else "；".join(warnings),
+    }
+
+
 def template_csv(table: dict[str, Any]) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output)
@@ -290,6 +336,13 @@ def environmental_footprint(
             )
         rows.sort(key=lambda row: row["footprint"], reverse=True)
         foreign = float((intensities * output)[origin != model["destination"]].sum())
+    denominator = total
+    cumulative = 0.0
+    for rank, row in enumerate(rows, start=1):
+        row["rank"] = rank
+        row["share"] = row["footprint"] / denominator if denominator else None
+        cumulative += row["footprint"]
+        row["cumulative_share"] = cumulative / denominator if denominator else None
     return {
         "revision": revision,
         "year": year,
